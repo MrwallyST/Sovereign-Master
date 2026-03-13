@@ -2423,7 +2423,7 @@
                 resultEl.textContent = '⏳ Testing connection...';
 
                 // gemini-2.0-flash is deprecated. Migrated to gemini-2.5-flash for latest features + 1.5-flash cascade.
-                const models = ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
+                const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
                 let lastRes = null;
                 let successModel = null;
 
@@ -2809,7 +2809,7 @@
             const userPrompt = `My day is over. Stats: ${totalCount} trades, ${winCount} wins, Net P&L: $${netPnl.toFixed(2)}. Write the script.`;
 
             try {
-                const models = ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
+                const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
                 let response = null;
                 for (let i = 0; i < models.length; i++) {
                     response = await fetch(

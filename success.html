@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🔱 Payment Success | Sovereign Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Outfit', sans-serif; background: #000; color: #fff; overflow: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .success-glow {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.1) 0%, transparent 70%);
+            z-index: -1;
+        }
+        .license-box {
+            background: rgba(0,0,0,0.4);
+            border: 2px dashed rgba(16, 185, 129, 0.3);
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-6">
+    <div class="success-glow"></div>
+    
+    <div id="content" class="max-w-md w-full glass p-10 rounded-[40px] text-center space-y-8 opacity-0">
+        <div class="w-20 h-20 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-4xl animate-pulse">
+            ✓
+        </div>
+        
+        <div class="space-y-2">
+            <h1 class="text-3xl font-black uppercase tracking-tighter">Payment Verified</h1>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Your Institutional License is Ready</p>
+        </div>
+
+        <div class="license-box p-6 rounded-2xl relative group">
+            <p class="text-[9px] text-emerald-500 uppercase font-black mb-2 tracking-widest">Master License Key</p>
+            <h2 id="license-display" class="text-2xl font-black tracking-widest text-white">GENERATING...</h2>
+            <button onclick="copyLicense()" class="absolute top-2 right-4 text-[9px] text-gray-500 hover:text-white transition uppercase font-bold">Copy</button>
+        </div>
+
+        <div class="space-y-4">
+            <a id="enter-link" href="#" class="block w-full py-5 rounded-2xl bg-white text-black font-black uppercase text-sm tracking-widest hover:bg-gray-200 transition shadow-xl">
+                Enter Master Journal
+            </a>
+            <p class="text-[9px] text-gray-600 uppercase font-bold leading-relaxed">
+                Tip: Bookmark the next page. This license key has been saved to your local browser automatically.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Get license from URL
+        const params = new URLSearchParams(window.location.search);
+        const license = params.get('license');
+        
+        if (license) {
+            document.getElementById('license-display').innerText = license;
+            document.getElementById('enter-link').href = `/pro-journal.html?license=${license}`;
+            // Persist to local storage immediately
+            localStorage.setItem('me_license_v120', license);
+        }
+
+        function copyLicense() {
+            const range = document.createRange();
+            range.selectNode(document.getElementById('license-display'));
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            document.execCommand('copy');
+            alert('License Copied!');
+        }
+
+        gsap.to("#content", { opacity: 1, y: -20, duration: 1, ease: "power4.out" });
+    </script>
+</body>
+</html>

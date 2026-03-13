@@ -19,6 +19,10 @@ module.exports = async (req, res) => {
         }
     };
 
+    if (!process.env.STRIPE_SECRET_KEY || process.env.STRIPE_SECRET_KEY === 'your_stripe_secret_key_here') {
+        return res.status(500).json({ error: 'Stripe Secret Key not configured in Vercel Environment Variables.' });
+    }
+
     const config = configs[tier] || configs.lifetime;
 
     try {

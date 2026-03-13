@@ -28,9 +28,9 @@ module.exports = async (req, res) => {
 
             const license = `${prefix}${random}`;
 
-            // Redirect back to the journal with the license in the URL for auto-unlock
+            // Redirect to success page with the license
             const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000';
-            res.redirect(`${baseUrl}/journal?license=${license}`);
+            res.redirect(`${baseUrl}/success.html?license=${license}`);
         } else {
             res.status(403).send('Payment not verified');
         }

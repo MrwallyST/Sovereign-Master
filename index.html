@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sovereign Prop | The Mechanical Edge of Trading</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
@@ -63,13 +63,23 @@
         summary::-webkit-details-marker {
             display: none;
         }
+
+        /* Mobile Refinements */
+        @media (max-width: 768px) {
+            h1 { font-size: 3.5rem !important; line-height: 1.1 !important; }
+            .hero-glow { width: 400px; height: 400px; }
+            nav { padding: 1rem 1.5rem !important; }
+            .nav-links { display: none; }
+            .pricing-grid { grid-template-columns: 1fr !important; }
+            main { padding-top: 8rem !important; }
+        }
     </style>
 </head>
 
 <body class="antialiased">
     <nav class="flex items-center justify-between px-8 py-6 fixed top-0 w-full z-50 glass">
         <div class="text-2xl font-black italic">🔱 SOVEREIGN<span class="text-indigo-500">PROP</span></div>
-        <div class="hidden md:flex gap-8 text-sm font-bold uppercase tracking-widest text-gray-400">
+        <div class="hidden md:flex gap-8 text-sm font-bold uppercase tracking-widest text-gray-400 nav-links">
             <a href="#" class="hover:text-white transition">The Journal</a>
             <a href="#" class="hover:text-white transition">AI Auditor</a>
             <a href="#" class="hover:text-white transition">Pricing</a>
@@ -145,14 +155,19 @@
             <p class="text-gray-500 text-sm font-medium uppercase tracking-widest">From retail focus to institutional dominance.</p>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto pricing-grid">
             <!-- Monthly Tier -->
             <div class="glass p-10 rounded-[40px] border border-white/5 relative flex flex-col">
                 <div class="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-6">Standard Access</div>
                 <h3 class="text-3xl font-black mb-2">MONTHLY PRO</h3>
-                <div class="flex items-baseline gap-2 mb-8">
+                <div class="flex items-baseline gap-2 mb-2">
                     <span class="text-5xl font-black">$49</span>
                     <span class="text-gray-500 font-bold uppercase text-xs">/ month</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[8px] font-black text-emerald-400 uppercase tracking-widest mb-8">
+                    <span>🔒 Private & Local</span>
+                    <span class="text-emerald-400/30">•</span>
+                    <span>No Cloud Tracking</span>
                 </div>
                 <ul class="space-y-4 mb-10 text-left text-sm text-gray-400 font-medium">
                     <li class="flex items-center gap-3">✅ Core Asset Roster (Top 8)</li>
@@ -172,9 +187,14 @@
                 </div>
                 <div class="text-[10px] font-black text-amber-400 uppercase tracking-widest mb-6">Institutional Grade</div>
                 <h3 class="text-3xl font-black mb-2">LIFETIME MASTER</h3>
-                <div class="flex items-baseline gap-2 mb-8">
+                <div class="flex items-baseline gap-2 mb-2">
                     <span class="text-5xl font-black">$299</span>
                     <span class="text-gray-500 font-bold uppercase text-xs">/ ONE-TIME</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[8px] font-black text-amber-400 uppercase tracking-widest mb-8">
+                    <span>👑 Lifetime Ownership</span>
+                    <span class="text-amber-400/30">•</span>
+                    <span>No Forced Logs</span>
                 </div>
                 <ul class="space-y-4 mb-10 text-left text-sm text-gray-300 font-medium">
                     <li class="flex items-center gap-3">👑 Full 30+ Asset Roster (Forex, Crypto)</li>
@@ -263,7 +283,7 @@
                 await stripe.redirectToCheckout({ sessionId });
             } catch (err) {
                 console.error(err);
-                alert('Stripe configuration required for this button to work.');
+                alert(`STRIKE LINK FAILED: Check your Vercel Environment Variables Configuration.\n\nEnsure you have added your STRIPE_SECRET_KEY and Price IDs to the Vercel Dashboard.`);
             }
         }
 
