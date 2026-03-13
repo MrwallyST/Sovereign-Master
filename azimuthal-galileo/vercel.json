@@ -1,0 +1,20 @@
+{
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "/api/$1"
+    },
+    {
+      "src": "/journal",
+      "dest": "/pro-journal.html"
+    },
+    {
+      "src": "/pro-journal.html",
+      "dest": "/pro-journal.html"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/$1"
+    }
+  ]
+}
