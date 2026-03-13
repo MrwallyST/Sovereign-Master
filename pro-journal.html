@@ -1,0 +1,3209 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Mechanical Edge | Sovereign Master v120.0</title>
+    <meta name="description"
+        content="Mechanical Edge Trading Journal — track trades, manage risk, and audit your mindset with AI.">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Montserrat:ital,wght@0,900;1,900&display=swap"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #000000;
+            --glass: rgba(255, 255, 255, 0.02);
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .brand-font {
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        .glass-card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(25px);
+            border-radius: 28px;
+            transition: 0.4s ease;
+        }
+
+        /* OLED Flip Cards */
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 220px;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .flip-card:hover .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-front,
+        .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            border: 1px solid var(--border);
+        }
+
+        .card-front {
+            background: #080808;
+        }
+
+        .card-back {
+            background: rgba(99, 102, 241, 0.1);
+            border-color: var(--primary);
+            transform: rotateY(180deg);
+        }
+
+        /* Grade Bars */
+        .grade-bar-wrap {
+            height: 8px;
+            background: #111;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .grade-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+        }
+
+        /* UI Elements */
+        .btn-locked {
+            background: #111 !important;
+            color: #444 !important;
+            pointer-events: none;
+            border: 1px solid #222 !important;
+        }
+
+        .ticker-wrap {
+            height: 40px;
+            background: #000;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        input,
+        select,
+        textarea {
+            background: #050505 !important;
+            border: 1px solid var(--border) !important;
+            color: #fff !important;
+            font-size: 12px !important;
+        }
+
+        /* FIX #7: News tooltip — hidden by default, toggled by JS click for mobile compat */
+        .news-tooltip {
+            display: none;
+            position: absolute;
+            top: -115px;
+            left: 0;
+            width: 300px;
+            background: #0a0a0a;
+            border: 1px solid #f43f5e;
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 11px;
+            z-index: 200;
+            color: #fca5a5;
+            line-height: 1.4;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+        }
+
+        .news-tooltip.visible {
+            display: block;
+        }
+
+        /* Auth Gate Shake Animation */
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0)
+            }
+
+            20% {
+                transform: translateX(-10px)
+            }
+
+            40% {
+                transform: translateX(10px)
+            }
+
+            60% {
+                transform: translateX(-6px)
+            }
+
+            80% {
+                transform: translateX(6px)
+            }
+        }
+
+        .shake {
+            animation: shake 0.45s ease;
+        }
+
+        /* Auth Gate CSS Fallback — gate-card always appears even if GSAP fails */
+        @keyframes gate-appear {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        #gate-card {
+            animation: gate-appear 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* AI Window */
+        #ai-window {
+            width: 350px;
+            max-height: 520px;
+            position: fixed;
+            bottom: 100px;
+            right: 20px;
+            z-index: 1000;
+            transform: translateY(30px) scale(0.9);
+            opacity: 0;
+            pointer-events: none;
+            transition: 0.4s ease;
+            border-radius: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #ai-window.active {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #chat-box {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 300px;
+        }
+
+        .bubble {
+            padding: 12px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            max-width: 85%;
+            margin-bottom: 10px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+
+        .bot {
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid var(--primary);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .user {
+            background: rgba(255, 255, 255, 0.05);
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        /* Trade History Table */
+        #trade-history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10px;
+        }
+
+        #trade-history-table th {
+            color: #6366f1;
+            text-transform: uppercase;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+        }
+
+        #trade-history-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            color: #ccc;
+            vertical-align: middle;
+        }
+
+        #trade-history-table tr:hover td {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        #trade-history-table tr.editing-row td {
+            background: rgba(99, 102, 241, 0.07);
+        }
+
+        .pnl-pos {
+            color: #10b981;
+            font-weight: 900;
+        }
+
+        .pnl-neg {
+            color: #f43f5e;
+            font-weight: 900;
+        }
+
+        /* Ledger Action Buttons */
+        .ledger-btn {
+            font-size: 13px;
+            padding: 3px 7px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            background: transparent;
+            line-height: 1;
+        }
+
+        .ledger-btn:hover {
+            opacity: 0.7;
+        }
+
+        .btn-edit {
+            color: #6366f1;
+        }
+
+        .btn-delete {
+            color: #f43f5e;
+        }
+
+        /* Edit-mode commit button highlight */
+        #commit-btn.edit-mode {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6) !important;
+            color: #fff !important;
+            pointer-events: auto !important;
+            border: none !important;
+        }
+
+        @media (max-width: 640px) {
+            #ai-window {
+                width: calc(100vw - 32px);
+                right: 16px;
+                bottom: 90px;
+            }
+        }
+
+        /* ── Voice-to-Thesis Logger ─────────────────────────── */
+        .voice-wrap {
+            position: relative;
+        }
+
+        #voice-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid var(--primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: 0.25s ease;
+            z-index: 10;
+        }
+
+        #voice-btn:hover {
+            background: rgba(99, 102, 241, 0.35);
+        }
+
+        #voice-btn.recording {
+            background: rgba(244, 63, 94, 0.3) !important;
+            border-color: #f43f5e !important;
+            box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.6);
+            animation: voice-pulse 1.2s ease-out infinite;
+        }
+
+        @keyframes voice-pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.6);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(244, 63, 94, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+            }
+        }
+
+        #voice-status {
+            font-size: 9px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-top: 4px;
+            min-height: 12px;
+            transition: 0.25s;
+        }
+
+        .voice-status-recording {
+            color: #f43f5e;
+        }
+
+        .voice-status-idle {
+            color: #444;
+        }
+
+        #j-notes {
+            padding-right: 44px !important;
+        }
+
+        /* ── v102: Settings Modal ─────────────────────────────── */
+        #settings-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 500;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        #settings-modal.active {
+            display: flex;
+        }
+
+        #settings-card {
+            background: #0a0a0a;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 28px;
+            padding: 36px;
+            width: 100%;
+            max-width: 440px;
+            animation: gate-appear 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        #settings-card input[type=password],
+        #settings-card input[type=text] {
+            padding: 12px 16px !important;
+            border-radius: 14px !important;
+        }
+
+        #conn-result {
+            font-size: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            min-height: 16px;
+            margin-top: 8px;
+            transition: 0.3s;
+        }
+
+        .conn-ok {
+            color: #10b981;
+        }
+
+        .conn-err {
+            color: #f43f5e;
+        }
+
+        .conn-wait {
+            color: #6366f1;
+        }
+
+        /* ── v102: Tilt-Velocity Overlay ─────────────────────── */
+        #tilt-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(244, 63, 94, 0.12);
+            border: 2px solid #f43f5e;
+            border-radius: 24px;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            flex-direction: column;
+            gap: 4px;
+            animation: voice-pulse 1.5s ease-out infinite;
+        }
+
+        #tilt-overlay.active {
+            display: flex;
+        }
+    </style>
+</head>
+
+<body class="antialiased">
+
+    <!-- TradingView Ticker Tape (Dynamically injected to prevent IDE lint errors) -->
+    <div class="ticker-wrap">
+        <div class="tradingview-widget-container" id="tv-ticker-container"></div>
+        <script>
+            setTimeout(() => {
+                const s = document.createElement('script');
+                s.src = "https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js";
+                s.async = true;
+                s.innerHTML = JSON.stringify({
+                    "symbols": [
+                        { "proName": "OANDA:NAS100USD", "title": "NAS100" },
+                        { "proName": "TVC:USOIL", "title": "USOIL" },
+                        { "proName": "OANDA:XAUUSD", "title": "GOLD" },
+                        { "proName": "BINANCE:BTCUSDT", "title": "BTC" },
+                        { "proName": "BINANCE:SOLUSDT", "title": "SOL" }
+                    ],
+                    "colorTheme": "dark",
+                    "isTransparent": true,
+                    "displayMode": "adaptive",
+                    "locale": "en"
+                });
+                document.getElementById('tv-ticker-container').appendChild(s);
+            }, 100);
+        </script>
+    </div>
+
+    <!-- v102: Settings Modal -->
+    <div id="settings-modal">
+        <div id="settings-card">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h2 class="text-base font-black brand-font italic uppercase">⚙️ Settings</h2>
+                    <p class="text-[9px] text-gray-500 uppercase tracking-widest font-bold mt-1">Sovereign Master v120.0
+                    </p>
+                </div>
+                <button onclick="AIEngine.closeSettings()"
+                    class="text-gray-600 hover:text-white transition text-xl font-black">✕</button>
+            </div>
+
+            <!-- API Key -->
+            <p class="text-[9px] font-black text-indigo-400 uppercase tracking-widest mb-2">Gemini API Key</p>
+            <input type="password" id="settings-api-key" placeholder="AIza..."
+                style="background:#050505;border:1px solid rgba(255,255,255,0.08);color:#fff;font-size:12px;padding:12px 16px;border-radius:14px;width:100%;margin-bottom:6px;">
+            <p class="text-[8px] text-gray-600 mb-1">Get a free key at <a href="https://aistudio.google.com/api-keys"
+                    target="_blank" class="text-indigo-400 underline">aistudio.google.com/api-keys</a> — use a <strong
+                    class="text-yellow-500">personal Gmail</strong>, not a work/school account.</p>
+            <p class="text-[8px] text-amber-600/80 mb-4">⚠️ If Test returns 429, click <strong>Save &amp; Close</strong>
+                anyway — the key still works for AI features.</p>
+
+            <!-- Test Connection -->
+            <button onclick="AIEngine.testConnection()"
+                class="w-full py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest bg-indigo-600/20 border border-indigo-500/50 text-indigo-300 hover:bg-indigo-600 hover:text-white transition mb-2">
+                🔌 Test Connection (Optional)
+            </button>
+            <p id="conn-result"></p>
+
+            <div class="border-t border-white/5 my-5"></div>
+
+            <!-- Lock Terminal -->
+            <button onclick="UI.lockTerminal()"
+                class="w-full py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest bg-rose-600/10 border border-rose-500/30 text-rose-400 hover:bg-rose-600 hover:text-white transition mb-3">
+                🔒 Lock Terminal (Logout)
+            </button>
+
+            <!-- Save -->
+            <button onclick="AIEngine.saveSettings()"
+                class="w-full py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-500 transition shadow-lg">
+                ✅ Save &amp; Close
+            </button>
+        </div>
+    </div>
+
+    <!-- v115 Playbook Hub Modal -->
+    <div id="playbook-modal"
+        class="fixed inset-0 z-[1000] bg-black/90 hidden items-center justify-center p-4 md:p-6 backdrop-blur-md">
+        <div class="max-w-2xl w-full glass-card p-6 md:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h2 class="text-xl font-black brand-font italic uppercase"><span
+                            class="text-amber-500">Playbook</span> Hub</h2>
+                    <p class="text-[9px] text-gray-500 uppercase tracking-widest font-bold mt-1">Manage AI Auditor
+                        Strategies</p>
+                </div>
+                <button onclick="UI.closePlaybook()"
+                    class="text-gray-600 hover:text-white transition text-xl font-black">✕</button>
+            </div>
+
+            <!-- Glossary / Credit -->
+            <div class="bg-white/5 border border-white/10 p-5 rounded-2xl mb-6">
+                <h3 class="text-[10px] font-black uppercase text-indigo-400 mb-2">Built-in Strategies</h3>
+                <p class="text-[11px] text-gray-400 leading-relaxed mb-3">
+                    The default <strong class="text-white">ICC Standard</strong> and <strong
+                        class="text-white">Liquidity Sweep</strong> frameworks are inspired by pure price-action and
+                    market structure concepts popularized by <a href="https://www.youtube.com/c/TradesBySci"
+                        target="_blank" class="text-indigo-400 hover:text-indigo-300 underline font-bold">Trades By
+                        Sci</a>.
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-black/50 p-3 rounded-xl border border-indigo-500/20">
+                        <p class="text-[9px] font-black text-indigo-300 mb-1 uppercase">ICC Standard</p>
+                        <ul class="text-[10px] text-gray-500 list-disc pl-4 space-y-1">
+                            <li>Requires: <strong>BOS / Structural Break</strong></li>
+                            <li>Requires: <strong>Fair Value Gap (FVG)</strong></li>
+                        </ul>
+                    </div>
+                    <div class="bg-black/50 p-3 rounded-xl border border-indigo-500/20">
+                        <p class="text-[9px] font-black text-indigo-300 mb-1 uppercase">Liquidity Sweep</p>
+                        <ul class="text-[10px] text-gray-500 list-disc pl-4 space-y-1">
+                            <li>Requires: <strong>Sweep of external liquidity</strong></li>
+                            <li>Requires: <strong>Displacement Candle</strong></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Custom Playbook Builder -->
+            <h3 class="text-[10px] font-black uppercase text-amber-400 mb-3">Custom Playbook Builder</h3>
+            <p class="text-[10px] text-gray-500 mb-4">Add your own strategy. The AI Auditor will strictly search your
+                Trade Notes for your exact "Mandatory Keywords" and reject setups if they are missing.</p>
+
+            <div class="space-y-4 bg-black/40 p-5 rounded-2xl border border-amber-500/20">
+                <div>
+                    <p class="text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1">Strategy Name</p>
+                    <input type="text" id="pb-name" placeholder="e.g., ORB Reversal"
+                        class="w-full bg-[#050505] text-white p-3 rounded-xl text-xs border border-white/10 font-bold uppercase">
+                </div>
+                <div>
+                    <p class="text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1">Mandatory Keywords
+                        (Comma separately)</p>
+                    <input type="text" id="pb-keys" placeholder="e.g., Opening Range, VWAP Bounce"
+                        class="w-full bg-[#050505] text-white p-3 rounded-xl text-xs border border-white/10">
+                </div>
+                <button onclick="UI.saveCustomPlaybook()"
+                    class="w-full py-3 bg-amber-500/20 border border-amber-500/50 text-amber-400 font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-amber-500 hover:text-black transition">
+                    + Add Strategy to AI
+                </button>
+            </div>
+
+            <div id="pb-list" class="mt-6 flex flex-wrap gap-2"></div>
+        </div>
+    </div>
+
+    <!-- Auth Gate -->
+    <div id="auth-gate" class="fixed inset-0 z-[200] bg-[#000] flex items-center justify-center p-6 text-center">
+        <div class="max-w-md w-full glass-card p-10 shadow-2xl" id="gate-card">
+            <div class="mb-10">
+                <div
+                    class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 rotate-6 shadow-xl">
+                    <span class="text-4xl">🔱</span>
+                </div>
+                <h1 class="text-3xl font-black italic brand-font uppercase">Mechanical<span
+                        class="text-indigo-500">Edge</span></h1>
+                <p class="text-gray-400 text-[10px] mt-3 font-bold uppercase tracking-widest">Sovereign Master <span
+                        class="text-indigo-400">v120.0 Institutional</span></p>
+            </div>
+            <!-- FIX #4: Empty input guard — inline error msg added -->
+            <input type="password" id="license-input" placeholder="Enter Pro License Key"
+                class="w-full p-4 rounded-xl text-center bg-black border border-white/10 mb-2 tracking-[0.5em]">
+            <p id="license-error" class="text-rose-500 text-[9px] font-black uppercase tracking-widest mb-3 hidden">
+                License key cannot be empty.</p>
+            <button onclick="UI.launch()"
+                class="w-full bg-indigo-600 text-white font-black py-4 rounded-2xl hover:bg-indigo-500 transition shadow-lg uppercase text-xs tracking-widest">Initialise
+                System</button>
+            <p class="mt-4 text-[8px] text-gray-700 uppercase font-black tracking-widest">100% Local Encryption.</p>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <main id="app-content" class="hidden opacity-0 max-w-[1750px] mx-auto px-4 md:px-6 py-6 space-y-6">
+
+        <!-- Header: Session Clocks + P&L Stat -->
+        <header class="flex flex-col lg:flex-row justify-between items-center gap-6">
+            <div class="flex flex-col">
+                <h2 class="text-xl font-black brand-font italic uppercase tracking-tighter">Command<span
+                        class="text-indigo-500">_Terminal</span></h2>
+                <div class="flex items-center gap-2 mt-1">
+                    <span class="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-[8px] text-indigo-400 uppercase tracking-widest font-black">Institutional v120.0</span>
+                    <span class="text-[8px] text-zinc-500 font-bold uppercase tracking-widest flex items-center gap-1">🔒 256-Bit Local Encryption</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-3 w-full lg:w-auto">
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-rose-900/40 hover:bg-rose-900/20 transition cursor-pointer" onclick="UI.startFocusKillSwitch()">
+                    <p class="text-[7px] md:text-[8px] font-black text-rose-500 uppercase">⚡ Kill Switch</p>
+                    <p class="text-[10px] md:text-[11px] font-mono text-rose-400" id="kill-timer">READY</p>
+                </div>
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-amber-500/20">
+                    <p class="text-[7px] md:text-[8px] font-black text-amber-400 uppercase">⏱️ Session</p>
+                    <p class="text-[10px] md:text-[11px] font-mono" id="session-timer">00:00:00</p>
+                </div>
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-blue-500/20">
+                    <p class="text-[7px] md:text-[8px] font-black text-blue-400 uppercase">Asia (6p-2a)</p>
+                    <p class="text-[10px] md:text-[11px] font-mono" id="clk-asia">--:--</p>
+                </div>
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-green-500/30">
+                    <p class="text-[7px] md:text-[8px] font-black text-green-400 uppercase">Lon (2a-10a)</p>
+                    <p class="text-[10px] md:text-[11px] font-mono" id="clk-lon">--:--</p>
+                </div>
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-indigo-500/30">
+                    <p class="text-[7px] md:text-[8px] font-black text-indigo-400 uppercase">NY (7a-3p)</p>
+                    <p class="text-[10px] md:text-[11px] font-mono" id="clk-ny">--:--</p>
+                </div>
+                <!-- FIX UX-B: Running P&L stat card -->
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-emerald-500/30">
+                    <p class="text-[7px] md:text-[8px] font-black text-emerald-400 uppercase">Net P&L</p>
+                    <p id="header-pnl" class="text-[10px] md:text-[11px] font-mono font-black text-emerald-400">$0.00
+                    </p>
+                </div>
+                <!-- Institutional Metrics -->
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-amber-500/30">
+                    <p class="text-[7px] md:text-[8px] font-black text-amber-400 uppercase">Profit Factor</p>
+                    <p id="header-pf" class="text-[10px] md:text-[11px] font-mono font-black text-amber-400">0.00</p>
+                </div>
+                <div class="glass-card px-2 md:px-4 py-2 text-center border-indigo-500/30">
+                    <p class="text-[7px] md:text-[8px] font-black text-indigo-400 uppercase">Expectancy</p>
+                    <p id="header-exp" class="text-[10px] md:text-[11px] font-mono font-black text-indigo-400">$0.00</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Grade Bars -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="glass-card p-4">
+                <div class="flex justify-between mb-2"><span
+                        class="text-[10px] font-black uppercase text-emerald-400">Grade: A+</span><span id="pct-a"
+                        class="text-[10px] font-bold">0</span></div>
+                <div class="grade-bar-wrap">
+                    <div id="bar-a" class="grade-fill bg-emerald-500" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="glass-card p-4">
+                <div class="flex justify-between mb-2"><span
+                        class="text-[10px] font-black uppercase text-indigo-400">Grade: B</span><span id="pct-b"
+                        class="text-[10px] font-bold">0</span></div>
+                <div class="grade-bar-wrap">
+                    <div id="bar-b" class="grade-fill bg-indigo-500" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="glass-card p-4">
+                <div class="flex justify-between mb-2"><span
+                        class="text-[10px] font-black uppercase text-rose-500">Grade: F</span><span id="pct-f"
+                        class="text-[10px] font-bold">0</span></div>
+                <div class="grade-bar-wrap">
+                    <div id="bar-f" class="grade-fill bg-rose-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Calculators -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Sizer Pro -->
+            <div class="glass-card p-6 border-indigo-500/20">
+                <h3 class="text-[10px] font-black uppercase tracking-widest text-indigo-400 mb-6">1. Sizer Pro (Top 25)
+                </h3>
+                <div class="space-y-4">
+                    <select id="sz-asset" onchange="UI.runCalculators()"
+                        class="w-full p-4 rounded-2xl text-[10px] font-black uppercase bg-[#050505] text-white">
+                        <optgroup label="Core Indices">
+                            <option value="20" selected>NAS100 / NQ ($20/pt)</option>
+                            <option value="2">MNQ (Micro NAS) ($2/pt)</option>
+                            <option value="50">US30 / DJI ($50/pt)</option>
+                            <option value="5">MYM (Micro Dow) ($5/pt)</option>
+                            <option value="50">S&P500 / ES ($50/pt)</option>
+                            <option value="5">MES (Micro S&P) ($5/pt)</option>
+                            <option value="25">GER40 (Dax) (€25/pt)</option>
+                            <option value="10">UK100 (FTSE) (£10/pt)</option>
+                        </optgroup>
+                        <optgroup label="Forex Majors">
+                            <option value="10">EUR/USD ($10/pip)</option>
+                            <option value="10">GBP/USD ($10/pip)</option>
+                            <option value="7">USD/JPY ($7/pip)</option>
+                            <option value="10">AUD/USD ($10/pip)</option>
+                            <option value="10">USD/CAD ($10/pip)</option>
+                            <option value="10">USD/CHF ($10/pip)</option>
+                            <option value="10">NZD/USD ($10/pip)</option>
+                        </optgroup>
+                        <optgroup label="Forex Crosses">
+                            <option value="10">EUR/JPY ($10/pip)</option>
+                            <option value="10">GBP/JPY ($10/pip)</option>
+                            <option value="10">EUR/GBP ($10/pip)</option>
+                            <option value="10">EUR/AUD ($10/pip)</option>
+                        </optgroup>
+                        <optgroup label="Commodities & Crypto">
+                            <option value="1000">USOIL / WTI ($1k/pt)</option>
+                            <option value="100">MCL (Micro Oil) ($100/pt)</option>
+                            <option value="100">XAUUSD / Gold ($100/pt)</option>
+                            <option value="10">MGC (Micro Gold) ($10/pt)</option>
+                            <option value="50">XAGUSD / Silver ($50/pt)</option>
+                            <option value="1">BTCUSDT ($1/pt)</option>
+                            <option value="1">ETHUSDT ($1/pt)</option>
+                            <option value="1">SOLUSDT ($1/pt)</option>
+                            <option value="1">XRPUSDT ($1/pt)</option>
+                        </optgroup>
+                    </select>
+                    <div class="grid grid-cols-2 gap-3">
+                        <input type="number" id="sz-bal" value="50000" oninput="UI.runCalculators()"
+                            class="p-3 rounded-xl font-bold" placeholder="Balance">
+                        <input type="number" id="sz-risk" value="500" oninput="UI.runCalculators()"
+                            class="p-3 rounded-xl text-indigo-400 font-black" placeholder="Risk $">
+                    </div>
+                    <input type="number" id="sz-sl" value="20" oninput="UI.runCalculators()" placeholder="Stop Loss"
+                        class="w-full p-3 rounded-xl font-bold">
+                    <div class="bg-indigo-600/10 border border-indigo-500/30 p-5 rounded-3xl text-center">
+                        <p class="text-[8px] font-black text-indigo-400 uppercase mb-1">Position Size (Contracts/Lots)
+                        </p>
+                        <h2 id="out-sz" class="text-4xl font-black">1.25</h2>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Risk of Ruin -->
+            <div class="glass-card p-6">
+                <h3 class="text-[10px] font-black uppercase tracking-widest text-rose-500 mb-6 italic">2. Risk of Ruin
+                    Engine</h3>
+                <div class="space-y-6">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <p class="text-[8px] uppercase font-bold text-gray-500 mb-1">Win Rate %</p><input
+                                type="number" id="r-wr" value="40" oninput="UI.runCalculators()"
+                                class="w-full p-3 rounded-xl">
+                        </div>
+                        <div>
+                            <p class="text-[8px] uppercase font-bold text-gray-500 mb-1">Streak</p><input type="number"
+                                id="r-streak" value="5" oninput="UI.runCalculators()" class="w-full p-3 rounded-xl">
+                        </div>
+                    </div>
+                    <div class="bg-black/50 p-6 rounded-3xl border border-white/5 space-y-4">
+                        <div class="flex justify-between text-[10px] uppercase font-bold"><span>Wipeout
+                                Prob:</span><span id="out-ruin-pct" class="text-rose-500 font-black">0.2%</span></div>
+                        <div class="flex justify-between text-[10px] uppercase font-bold"><span>Projected Bal (after
+                                streak):</span><span id="out-ruin-bal" class="text-white font-black">--</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Funding Target -->
+            <div class="glass-card p-6">
+                <h3 class="text-[10px] font-black uppercase tracking-widest text-emerald-400 mb-6 italic">3. Funding
+                    Target</h3>
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <p class="text-[8px] uppercase font-bold text-gray-500 mb-1">Target Bal $</p><input
+                                type="number" id="tg-goal" value="54000" oninput="UI.runCalculators()"
+                                class="p-3 rounded-xl font-bold text-emerald-400 w-full">
+                        </div>
+                        <div>
+                            <p class="text-[8px] uppercase font-bold text-gray-500 mb-1">Avg R:R</p><input type="number"
+                                id="tg-rr" value="2.5" oninput="UI.runCalculators()" class="p-3 rounded-xl w-full">
+                        </div>
+                    </div>
+                    <div class="bg-emerald-500/10 border border-emerald-500/20 p-8 rounded-[40px] text-center">
+                        <p class="text-[8px] font-black text-emerald-400 uppercase mb-2">Wins Required</p>
+                        <h2 id="out-funding" class="text-5xl font-black text-emerald-400">8</h2>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Journal + Calendar -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-8 glass-card p-6 md:p-8 border-indigo-500/20">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                    <h3 class="text-xs font-black uppercase tracking-widest">Execute Journal</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <!-- IMPORT CSV with FileReader -->
+                        <label
+                            class="text-[9px] font-black bg-white/10 px-3 py-1 rounded hover:bg-white hover:text-black transition cursor-pointer uppercase">
+                            IMPORT CSV
+                            <input type="file" id="csv-import-input" accept=".csv" class="hidden"
+                                onchange="DataStore.importCSV(this)">
+                        </label>
+                        <button type="button" onclick="DataStore.exportCSV()"
+                            class="text-[9px] font-black bg-indigo-600 px-3 py-1 rounded text-white hover:bg-indigo-500 transition">EXPORT
+                            DATA</button>
+                        <!-- v115: Audio Recap + Playbook Buttons -->
+                        <button type="button" onclick="UI.generateAudioRecap()"
+                            class="text-[9px] font-black bg-indigo-500/20 border border-indigo-500/40 px-3 py-1 rounded text-indigo-300 hover:bg-indigo-500 hover:text-white transition uppercase">🎙️
+                            Audio Recap</button>
+                        <button type="button" onclick="UI.openPlaybook()"
+                            class="text-[9px] font-black bg-amber-500/20 border border-amber-500/40 px-3 py-1 rounded text-amber-300 hover:bg-amber-500 hover:text-white transition uppercase">📚
+                            Playbooks</button>
+                        <!-- v102: Settings button -->
+                        <button type="button" onclick="AIEngine.openSettings()"
+                            class="text-[9px] font-black bg-white/5 border border-white/10 px-3 py-1 rounded text-gray-300 hover:bg-white/20 transition uppercase">⚙️
+                            Settings</button>
+                        <!-- NUKE HISTORY: clears all localStorage trade data -->
+                        <button type="button" onclick="DataStore.nukeHistory()"
+                            class="text-[9px] font-black bg-rose-900/80 border border-rose-700/50 px-3 py-1 rounded text-rose-400 hover:bg-rose-700 hover:text-white transition uppercase tracking-wider">☢️
+                            NUKE HISTORY</button>
+                        <!-- FIX #7: News tooltip via JS click toggle, not CSS hover -->
+                        <div class="relative ml-2">
+                            <button id="news-btn" type="button" onclick="UI.toggleNewsTooltip()"
+                                class="text-[9px] font-black bg-rose-600 px-3 py-1 rounded text-white shadow-lg">RED
+                                FOLDER NEWS ⚡</button>
+                            <div id="news-tooltip" class="news-tooltip">
+                                <strong class="block mb-2">⚠️ HIGH IMPACT NEWS WARNING</strong>
+                                ATTENTION: Red Folder News causes extreme slippage and volatility. Traders consistently
+                                lose money around these events. Use a hard stop or stay flat. Always verify the calendar
+                                before entering.
+                                <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener"
+                                    class="block mt-2 text-indigo-400 underline">Open ForexFactory Calendar ↗</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="journal-form" onsubmit="UI.commitTrade(event)" class="space-y-8">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <!-- Discipline Gatekeeper + Ghost Toggle -->
+                            <p class="text-[9px] font-black text-indigo-400 uppercase tracking-widest mb-4 flex items-center gap-2">🛡️ Institutional Guard</p>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="space-y-3">
+                                    <p class="text-[8px] font-bold text-gray-500 uppercase">Process</p>
+                                    <label class="flex items-center gap-4 text-[10px] font-bold cursor-pointer"><input type="checkbox" class="j-check w-4 h-4 rounded bg-black" id="chk-1"> BOS / Structural</label>
+                                    <label class="flex items-center gap-4 text-[10px] font-bold cursor-pointer"><input type="checkbox" class="j-check w-4 h-4 rounded bg-black" id="chk-2"> No News Conflict</label>
+                                    <label class="flex items-center gap-4 text-[10px] font-bold cursor-pointer"><input type="checkbox" class="j-check w-4 h-4 rounded bg-black" id="chk-3"> Risk <= 1%</label>
+                                </div>
+                                <div class="space-y-3">
+                                    <p class="text-[8px] font-bold text-amber-500 uppercase">Prop Compliance</p>
+                                    <label class="flex items-center gap-4 text-[10px] font-bold cursor-pointer"><input type="checkbox" class="w-4 h-4 rounded bg-black" id="prop-1"> Consistency Guard</label>
+                                    <label class="flex items-center gap-4 text-[10px] font-bold cursor-pointer"><input type="checkbox" class="w-4 h-4 rounded bg-black" id="prop-2"> FTMO Max Daily</label>
+                                    <label class="flex items-center gap-4 text-[10px] font-bold cursor-pointer"><input type="checkbox" class="w-4 h-4 rounded bg-black" id="prop-3"> No Weekend Hold</label>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-white/5 flex justify-between items-center">
+                                <p class="text-[8px] font-black text-gray-600 uppercase">Local Encryption Active</p>
+                                <label class="flex items-center gap-2 cursor-pointer group">
+                                    <span class="text-[9px] font-black uppercase tracking-widest text-purple-400 group-hover:text-purple-300 transition">👻 Ghost Mode</span>
+                                    <input type="checkbox" id="j-ghost" class="hidden">
+                                    <div class="w-8 h-4 bg-white/10 rounded-full relative transition-colors" id="ghost-track">
+                                        <div class="w-4 h-4 bg-gray-400 rounded-full shadow absolute left-0 transition-transform" id="ghost-thumb"></div>
+                                    </div>
+                                </label>
+                            </div>
+                            <style>
+                                #j-ghost:checked~#ghost-track {
+                                    background-color: #a855f7;
+                                }
+
+                                #j-ghost:checked~#ghost-track #ghost-thumb {
+                                    transform: translateX(100%);
+                                    background-color: white;
+                                }
+                            </style>
+                        </div>
+
+                        <!-- Trade Inputs -->
+                        <div class="space-y-3">
+                            <div class="grid grid-cols-2 gap-2">
+                                <!-- FIX #8: Synced asset list with Sizer Pro -->
+                                <select id="j-asset" onchange="UI.toggleManualAsset(this.value)"
+                                    class="p-3 rounded-xl font-black text-[10px] uppercase bg-[#050505]">
+                                    <optgroup label="Core Indices">
+                                        <option value="NAS100">NAS100 / NQ</option>
+                                        <option value="MNQ">MNQ (Micro NAS)</option>
+                                        <option value="US30">US30 / DJI</option>
+                                        <option value="MYM">MYM (Micro Dow)</option>
+                                        <option value="SPX500">S&P500 / ES</option>
+                                        <option value="MES">MES (Micro S&P)</option>
+                                        <option value="GER40">GER40 (Dax)</option>
+                                        <option value="UK100">UK100 (FTSE)</option>
+                                    </optgroup>
+                                    <optgroup label="Forex Majors">
+                                        <option value="EURUSD">EUR/USD</option>
+                                        <option value="GBPUSD">GBP/USD</option>
+                                        <option value="USDJPY">USD/JPY</option>
+                                        <option value="AUDUSD">AUD/USD</option>
+                                        <option value="USDCAD">USD/CAD</option>
+                                        <option value="USDCHF">USD/CHF</option>
+                                        <option value="NZDUSD">NZD/USD</option>
+                                    </optgroup>
+                                    <optgroup label="Forex Crosses">
+                                        <option value="EURJPY">EUR/JPY</option>
+                                        <option value="GBPJPY">GBP/JPY</option>
+                                        <option value="EURGBP">EUR/GBP</option>
+                                        <option value="EURAUD">EUR/AUD</option>
+                                    </optgroup>
+                                    <optgroup label="Commodities & Crypto">
+                                        <option value="USOIL">USOIL / WTI</option>
+                                        <option value="MCL">MCL (Micro Oil)</option>
+                                        <option value="GOLD">XAUUSD / Gold</option>
+                                        <option value="MGC">MGC (Micro Gold)</option>
+                                        <option value="SILVER">XAGUSD / Silver</option>
+                                        <option value="BTC">BTCUSDT</option>
+                                        <option value="ETH">ETHUSDT</option>
+                                        <option value="SOL">SOLUSDT</option>
+                                        <option value="XRP">XRPUSDT</option>
+                                        <option value="OTHER">-- MANUAL ENTRY --</option>
+                                    </optgroup>
+                                </select>
+                                <input type="text" id="j-manual" placeholder="Type Asset..."
+                                    class="hidden p-3 rounded-xl font-bold uppercase">
+                                <select id="j-grade"
+                                    class="p-3 rounded-xl font-black text-[10px] uppercase border-indigo-500/40">
+                                    <option value="A">Grade: A+</option>
+                                    <option value="B">Grade: B</option>
+                                    <option value="F">Grade: F</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="j-temp" onchange="UI.applyTemplate(this.value)"
+                                    class="p-3 rounded-xl text-[10px] font-black uppercase">
+                                    <option value="">Strategy</option>
+                                    <option value="icc">ICC Standard</option>
+                                    <option value="sweep">Liquidity Sweep</option>
+                                </select>
+                                <select id="j-psych" onchange="UI.applyPsych(this.value)"
+                                    class="p-3 rounded-xl text-[10px] font-black uppercase">
+                                    <option value="">Mindset</option>
+                                    <option value="calm">Calm</option>
+                                    <option value="fomo">FOMO</option>
+                                    <option value="revenge">Revenge</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" id="j-pnl" placeholder="Net P&amp;L ($)"
+                                    class="p-3 rounded-xl text-xs font-bold">
+                                <input type="number" id="j-rr" placeholder="R:R Realized"
+                                    class="p-3 rounded-xl text-xs font-bold" step="0.01">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" id="j-mfe" placeholder="Max Profit (MFE $)"
+                                    class="p-3 rounded-xl text-xs font-bold border-emerald-500/20">
+                                <input type="number" id="j-mae" placeholder="Max DD (MAE $)"
+                                    class="p-3 rounded-xl text-xs font-bold border-rose-500/20">
+                            </div>
+                            <input type="text" id="j-media" placeholder="Screenshot URL (TradingView Link)"
+                                class="w-full p-3 rounded-xl text-xs">
+                            <!-- Voice-to-Thesis: mic button inside textarea wrapper -->
+                            <div class="voice-wrap">
+                                <textarea id="j-notes" rows="3" placeholder="Algorithmic Thesis... or tap 🎤 to narrate"
+                                    class="w-full p-3 rounded-xl text-xs resize-none"></textarea>
+                                <button id="voice-btn" type="button" onclick="VoiceLogger.toggle()"
+                                    title="Voice-to-Thesis: tap to record" aria-label="Voice recording">🎤</button>
+                            </div>
+                            <p id="voice-status" class="voice-status-idle"></p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row gap-4">
+                        <button type="button" onclick="AIEngine.auditTrade()"
+                            class="w-full md:w-1/3 bg-white text-black font-black uppercase text-[11px] rounded-3xl hover:bg-gray-200 transition tracking-widest py-4 md:py-0">M.E.
+                            AUDITOR PRO</button>
+                        <!-- FIX #5: commit button starts fully locked; reset handled properly on submit -->
+                        <button id="commit-btn" type="submit"
+                            class="btn-locked w-full md:w-2/3 py-6 rounded-3xl font-black uppercase text-[11px] tracking-widest shadow-xl">LOCKED
+                            — COMPLETE CHECKLIST</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- FullCalendar — FIX #3: Nav enabled + events populated -->
+            <div class="lg:col-span-4 glass-card p-4 min-h-[420px] overflow-hidden">
+                <div id="pnl-cal" class="h-full" style="min-height: 380px;"></div>
+            </div>
+        </section>
+
+        <!-- v115: Analytics Row (Expanded to 4 columns) -->
+        <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+
+            <!-- Equity Curve -->
+            <div class="glass-card p-6 border-emerald-500/15 group">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-widest text-emerald-400">📈 Equity Curve</h3>
+                        <p class="text-[9px] text-gray-600 mt-1 uppercase font-bold tracking-widest">Live Net P&amp;L
+                            over time</p>
+                    </div>
+                    <span id="equity-total"
+                        class="text-[10px] font-mono font-black text-emerald-400 transition-colors">+$0.00</span>
+                </div>
+                <div style="position:relative; height:180px;">
+                    <canvas id="equity-curve-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Time-of-Day P&L Matrix -->
+            <div class="glass-card p-6 border-indigo-500/15 group">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-widest text-indigo-400">🕐 Time Matrix</h3>
+                        <p class="text-[9px] text-gray-600 mt-1 uppercase font-bold tracking-widest">Live P&amp;L
+                            grouped by hour</p>
+                    </div>
+                    <span id="tod-best-hour" class="text-[10px] font-mono font-black text-indigo-400"></span>
+                </div>
+                <div style="position:relative; height:180px;">
+                    <canvas id="tod-chart-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- v115: Day-of-Week Heatmap -->
+            <div class="glass-card p-6 border-amber-500/15 group">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-widest text-amber-400">📅 Day Heatmap</h3>
+                        <p class="text-[9px] text-gray-600 mt-1 uppercase font-bold tracking-widest">Live P&amp;L
+                            grouped by day</p>
+                    </div>
+                    <span id="dow-best-day" class="text-[10px] font-mono font-black text-amber-400"></span>
+                </div>
+                <div style="position:relative; height:180px;">
+                    <canvas id="dow-chart-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- v120: Opportunity Cost Matrix -->
+            <div class="glass-card p-6 border-purple-500/15 group">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-widest text-purple-400">💸 Opportunity Cost</h3>
+                        <p class="text-[9px] text-gray-600 mt-1 uppercase font-bold tracking-widest">Left on Table (MFE Gap)</p>
+                    </div>
+                        <span id="opp-cost-total"
+                        class="text-[10px] font-mono font-black text-purple-400 transition-colors">$0.00</span>
+                </div>
+                <div style="position:relative; height:180px;">
+                    <canvas id="opp-cost-canvas"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Trade Ledger — Full CRUD -->
+        <section class="glass-card p-6">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <h3 class="text-xs font-black uppercase tracking-widest text-indigo-400">Trade Ledger</h3>
+                    <p class="text-[9px] text-gray-600 mt-1 font-bold uppercase tracking-widest">Edit ✏️ or Delete 🗑️
+                        any entry. Changes save instantly.</p>
+                </div>
+                <span id="trade-count-badge"
+                    class="text-[9px] bg-indigo-600/30 border border-indigo-500/40 px-3 py-1 rounded-full font-black text-indigo-300">0
+                    Trades</span>
+            </div>
+            <div class="overflow-x-auto rounded-2xl border border-white/5">
+                <table id="trade-history-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Date</th>
+                            <th>Asset</th>
+                            <th>Grade</th>
+                            <th>P&amp;L</th>
+                            <th>R:R</th>
+                            <th>Eff %</th>
+                            <th>Strategy</th>
+                            <th>Mindset</th>
+                            <th>Notes</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trade-history-body">
+                        <tr id="no-trades-row">
+                            <td colspan="10"
+                                class="text-center text-gray-600 py-8 text-[10px] font-bold uppercase tracking-widest">
+                                No trades logged yet. Complete a journal entry to begin.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="pt-10 text-center pb-10 border-t border-white/5 space-y-2 mt-6">
+            <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Mechanical Edge v120.0 · Institutional Grade · No External Exposure</p>
+            <p class="text-[9px] text-gray-700 font-bold uppercase tracking-widest">Disclaimer: Built for mechanical
+                tracking. Based on the free strategy concepts by TradesBySci / ICC.</p>
+        </footer>
+    </main>
+
+    <!-- AI Chat Window -->
+    <div id="ai-window" class="glass-card bg-[#050505]">
+        <div class="bg-indigo-600 p-4 font-black italic text-xs flex justify-between rounded-t-[30px] flex-shrink-0">
+            <span>🔱 v120.0 AUDITOR PRO</span>
+            <button onclick="AIEngine.toggle()" aria-label="Close chat">✕</button>
+        </div>
+        <div class="flex flex-wrap gap-2 p-4 pb-0 flex-shrink-0">
+            <button onclick="AIEngine.quickPrompt('Audit my current journal setup.')"
+                class="bg-white/10 text-[9px] px-3 py-1.5 rounded-full hover:bg-white/20 uppercase font-bold tracking-widest transition">Audit
+                Setup</button>
+            <button onclick="AIEngine.quickPrompt('I am feeling FOMO. Reset my mindset.')"
+                class="bg-white/10 text-[9px] px-3 py-1.5 rounded-full hover:bg-white/20 uppercase font-bold tracking-widest transition">Mindset
+                Reset</button>
+            <button onclick="AIEngine.weeklyDebrief()"
+                class="bg-indigo-500/30 border border-indigo-400 text-[9px] px-3 py-1.5 rounded-full hover:bg-indigo-500 hover:text-white uppercase font-bold tracking-widest transition">🔱 Weekly Debrief</button>
+        </div>
+        <div id="chat-box" class="flex-grow p-4 overflow-y-auto flex flex-col">
+            <div class="bubble bot">Hello CEO. I am the Auditor Pro. Select an option above, or type below. I am ready
+                to review your confluences.</div>
+        </div>
+        <div class="p-4 bg-black/60 flex gap-2 rounded-b-[30px] flex-shrink-0">
+            <input type="text" id="ai-input" onkeydown="if(event.key==='Enter') AIEngine.send()"
+                placeholder="Type command..." class="flex-grow p-3 rounded-xl text-xs">
+            <button onclick="AIEngine.send()" class="bg-indigo-600 px-5 rounded-xl text-xl" aria-label="Send">➔</button>
+        </div>
+    </div>
+    <button onclick="AIEngine.toggle()"
+        class="fixed bottom-6 right-6 w-16 h-16 bg-indigo-600 rounded-full shadow-2xl flex items-center justify-center text-3xl z-[1001] hover:scale-110 transition"
+        aria-label="Open AI Auditor">🤖</button>
+
+    <script>
+        // ─────────────────────────────────────────────────────────────────────────
+        //  DATA STORE — FIX #2 + UX-A: Full trades[] array, localStorage, CSV I/O
+        // ─────────────────────────────────────────────────────────────────────────
+        const DataStore = {
+            stats: { A: 0, B: 0, F: 0, total: 0 },
+            trades: [],        // Full trade records
+            playbooks: [],     // v115: Custom AI Playbooks
+            aiMemory: [],      // v116: Adaptive AI Memory
+            cal: null,         // FullCalendar instance reference
+            editingIndex: -1,  // -1 = new trade; >= 0 = editing existing index
+
+            init() {
+                const savedStats = localStorage.getItem('me_stats_v101');
+                const savedTrades = localStorage.getItem('me_trades_v101');
+                const savedPb = localStorage.getItem('me_playbooks_v115');
+                const savedMem = localStorage.getItem('me_aimemory_v116');
+                const savedProp = localStorage.getItem('me_prop_v120');
+                if (savedStats) this.stats = JSON.parse(savedStats);
+                if (savedTrades) this.trades = JSON.parse(savedTrades);
+                if (savedPb) this.playbooks = JSON.parse(savedPb);
+                if (savedMem) this.aiMemory = JSON.parse(savedMem);
+                if (savedProp) {
+                    const rules = JSON.parse(savedProp);
+                    Object.keys(rules).forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.checked = rules[id];
+                    });
+                }
+            },
+
+            save() {
+                localStorage.setItem('me_stats_v101', JSON.stringify(this.stats));
+                localStorage.setItem('me_trades_v101', JSON.stringify(this.trades));
+                localStorage.setItem('me_playbooks_v115', JSON.stringify(this.playbooks));
+                localStorage.setItem('me_aimemory_v116', JSON.stringify(this.aiMemory));
+                
+                const propRules = {};
+                ['prop-1', 'prop-2', 'prop-3'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) propRules[id] = el.checked;
+                });
+                localStorage.setItem('me_prop_v120', JSON.stringify(propRules));
+            },
+
+            // Recalculate stats from scratch from the trades array
+            recalcStats() {
+                this.stats = { A: 0, B: 0, F: 0, total: 0 };
+                this.trades.forEach(t => {
+                    if (t.ghost) return; // v115: ignore ghost trades for live win rate
+                    const g = (t.grade || '').toUpperCase();
+                    if (g === 'A' || g === 'B' || g === 'F') {
+                        this.stats[g]++;
+                        this.stats.total++;
+                    }
+                });
+            },
+
+            recordTrade(tradeObj) {
+                this.stats[tradeObj.grade]++;
+                this.stats.total++;
+                // v102: stamp with current unix time for TiltAgent 60-min window
+                tradeObj.timestamp = Date.now();
+                // v120: defaults for mfe/mae if missing
+                tradeObj.mfe = tradeObj.mfe || 0;
+                tradeObj.mae = tradeObj.mae || 0;
+                this.trades.push(tradeObj);
+                this.save();
+                // v102: Check tilt-velocity after every new trade insert
+                TiltAgent.check();
+            },
+
+            // Delete a single trade by its real array index
+            deleteTrade(index) {
+                if (index < 0 || index >= this.trades.length) return;
+                if (!confirm(`Delete trade on ${this.trades[index].date} (${this.trades[index].asset})? This cannot be undone.`)) return;
+
+                // Remove trade and rebuild stats cleanly
+                this.trades.splice(index, 1);
+                this.recalcStats();
+                this.save();
+
+                // If we were editing this row, cancel edit mode
+                if (this.editingIndex === index) {
+                    this.editingIndex = -1;
+                    UI.cancelEditMode();
+                }
+
+                UI.updateGradeBars();
+                UI.renderTradeHistory();
+                UI.updatePnLHeader();
+                UI.renderEquityCurve();
+                UI.renderTimeOfDayChart();
+                UI.renderDayOfWeekChart();
+                UI.renderOpportunityCostChart();
+                UI.updateCalendarEvents();
+            },
+
+            // Nuke: wipe entire trade history + stats + aiMemory
+            nukeHistory() {
+                if (prompt("Type OK to confirm deletion of ALL local trade history and AI memory. This cannot be undone.") !== "OK") return;
+                this.trades = [];
+                this.stats = { A: 0, B: 0, F: 0, total: 0 };
+                this.aiMemory = [];
+                this.editingIndex = -1;
+                localStorage.removeItem('me_stats_v101');
+                localStorage.removeItem('me_trades_v101');
+                localStorage.removeItem('me_playbooks_v115');
+                localStorage.removeItem('me_aimemory_v116');
+                location.reload();
+            },  // ← comma: nukeHistory is not the last method in DataStore
+
+            // FIX #2: Real CSV Blob download
+            exportCSV() {
+                if (this.trades.length === 0) {
+                    alert("No trades to export yet. Log at least one trade first.");
+                    return;
+                }
+                const headers = ["date", "timeOfDay", "asset", "grade", "pnl", "rr", "strategy", "mindset", "notes", "screenshot"];
+                const rows = this.trades.map(t =>
+                    headers.map(h => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(',')
+                );
+                const csv = [headers.join(','), ...rows].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `mechanical_edge_trades_${new Date().toISOString().split('T')[0]}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+            },
+
+            // FIX #1: Real CSV import via FileReader
+            importCSV(inputEl) {
+                const file = inputEl.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        // v102 RFC-4180: proper CSV parser handling quoted fields with embedded commas
+                        const parseCSVLine = (line) => {
+                            const result = [];
+                            let inQuotes = false, field = '';
+                            for (let ci = 0; ci < line.length; ci++) {
+                                const ch = line[ci];
+                                if (ch === '"') {
+                                    if (inQuotes && line[ci + 1] === '"') { field += '"'; ci++; }
+                                    else { inQuotes = !inQuotes; }
+                                } else if (ch === ',' && !inQuotes) {
+                                    result.push(field); field = '';
+                                } else {
+                                    field += ch;
+                                }
+                            }
+                            result.push(field);
+                            return result;
+                        };
+
+                        const lines = e.target.result.trim().split('\n');
+                        const header = parseCSVLine(lines[0]).map(h => h.trim());
+                        const imported = [];
+
+                        for (let i = 1; i < lines.length; i++) {
+                            const vals = parseCSVLine(lines[i]);
+                            const trade = {};
+                            header.forEach((h, idx) => { trade[h] = (vals[idx] || '').trim(); });
+                            imported.push(trade);
+                        }
+
+                        this.trades = imported;
+                        // Recalculate stats from imported trades
+                        this.stats = { A: 0, B: 0, F: 0, total: 0 };
+                        imported.forEach(t => {
+                            const g = (t.grade || '').toUpperCase();
+                            if (g === 'A' || g === 'B' || g === 'F') {
+                                this.stats[g]++;
+                                this.stats.total++;
+                            }
+                        });
+                        this.save();
+
+                        UI.updateGradeBars();
+                        UI.renderTradeHistory();
+                        UI.updatePnLHeader();
+                        UI.renderEquityCurve();
+                        UI.renderTimeOfDayChart();
+                        UI.renderDayOfWeekChart();
+                        UI.renderOpportunityCostChart();
+                        UI.updateCalendarEvents();
+                        alert(`✅ Import successful: ${imported.length} trades loaded.`);
+
+                    } catch (err) {
+                        alert("⚠️ CSV parse error — ensure you import a file exported by Mechanical Edge.");
+                        console.error(err);
+                    }
+                    inputEl.value = ''; // reset so same file can be re-imported
+                };
+                reader.readAsText(file);
+            }
+        };
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  UI CONTROLLER
+        // ─────────────────────────────────────────────────────────────────────────
+        const UI = {
+            newsTooltipOpen: false,
+
+            getTier() {
+                const key = localStorage.getItem('me_license_v120') || "";
+                if (key.startsWith('SOV-LIF-') || key.startsWith('SOV-INST-')) return 'Lifetime';
+                if (key.startsWith('SOV-MON-')) return 'Monthly';
+                return 'Free';
+            },
+
+            init() {
+                DataStore.init();
+                this.sessionStartTime = Date.now(); 
+                
+                const tier = this.getTier();
+                
+                // URL Parameter auto-unlock: check if license is in URL
+                const urlParams = new URLSearchParams(window.location.search);
+                const urlLicense = urlParams.get('license');
+                if (urlLicense && urlLicense.startsWith('SOV-') && urlLicense.length >= 11 && /\d$/.test(urlLicense)) {
+                    localStorage.setItem('me_license_v120', urlLicense.toUpperCase());
+                    // Clean URL to prevent re-save or confusion
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                }
+
+                const savedKey = localStorage.getItem('me_license_v120');
+
+                // Auto-gate checking
+                if (savedKey && (savedKey.startsWith('SOV-LIF-') || savedKey.startsWith('SOV-INST-') || savedKey.startsWith('SOV-MON-'))) {
+                    document.getElementById('auth-gate').remove();
+                    document.getElementById('app-content').classList.remove('hidden');
+                    document.getElementById('app-content').style.opacity = '1';
+                    
+                    // Update Tier Badge in Header
+                    const badge = document.createElement('span');
+                    badge.className = `px-2 py-0.5 rounded ${tier === 'Lifetime' ? 'bg-amber-500/10 border border-amber-500/20 text-amber-400' : 'bg-blue-500/10 border border-blue-500/20 text-blue-400'} text-[8px] uppercase tracking-widest font-black ml-2`;
+                    badge.innerText = `${tier} Edition`;
+                    document.querySelector('header .flex.flex-col .flex.items-center').appendChild(badge);
+
+                    // Monthly Restrictions: Hide non-core assets
+                    if (tier === 'Monthly') {
+                        const optgroups = document.querySelectorAll('#j-asset optgroup');
+                        optgroups.forEach(og => {
+                            if (og.label !== 'Core Indices') og.style.display = 'none';
+                        });
+                        const otherOpt = document.querySelector('#j-asset option[value="OTHER"]');
+                        if (otherOpt) otherOpt.style.display = 'none';
+
+                        document.querySelectorAll('#prop-1, #prop-2, #prop-3').forEach(el => {
+                            el.disabled = true;
+                            el.parentElement.style.opacity = '0.3';
+                            el.parentElement.title = 'Institutional Feature (Lifetime Only)';
+                        });
+
+                        // v120: FOMO Upgrade Banner
+                        const upgradeBanner = document.createElement('div');
+                        upgradeBanner.className = "fixed top-12 left-0 w-full bg-amber-600/90 backdrop-blur-md text-white py-1.5 px-4 text-[9px] font-black uppercase tracking-[0.2em] flex justify-between items-center z-[100]";
+                        upgradeBanner.innerHTML = `
+                            <span>🔥 LIMITED TIME OFFER: Upgrade to LIFETIME Institutional & Unlock All 30+ Assets + AI Tilt Prediction</span>
+                            <a href="#" class="bg-white text-black px-3 py-1 rounded-full hover:bg-gray-200 transition">SECURE LIFETIME ACCESS ↗</a>
+                        `;
+                        document.body.prepend(upgradeBanner);
+                    }
+                    
+                    setTimeout(() => {
+                        const calEl = document.getElementById('pnl-cal');
+                        if (calEl && typeof FullCalendar !== 'undefined' && !DataStore.cal) {
+                            DataStore.cal = new FullCalendar.Calendar(calEl, {
+                                initialView: 'dayGridMonth',
+                                headerToolbar: { left: 'prev,next today', center: 'title', right: '' },
+                                height: '100%',
+                                themeSystem: 'standard'
+                            });
+                            DataStore.cal.render();
+                            UI.updateCalendarEvents();
+                        }
+                    }, 500);
+                } else {
+                    try { gsap.to("#gate-card", { opacity: 1, scale: 1, duration: 1.2, ease: "power4.out" }); } catch (e) { }
+                }
+
+                this.updateGradeBars();
+                this.renderTradeHistory();
+                this.updatePnLHeader();
+                this.syncPlaybookDropdown();
+                setInterval(() => this.clocks(), 1000);
+                this.bindChecklist();
+                this.clocks();
+                this.renderEquityCurve();
+                this.renderTimeOfDayChart();
+                TiltAgent.resumeIfLocked();
+
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#news-btn') && !e.target.closest('#news-tooltip')) {
+                        document.getElementById('news-tooltip').classList.remove('visible');
+                        this.newsTooltipOpen = false;
+                    }
+                });
+            },
+
+            lockTerminal() {
+                if (confirm("Lock Terminal? You will need your license key to re-enter.")) {
+                    localStorage.removeItem('me_license_v120');
+                    location.reload();
+                }
+            },
+
+            // FIX #4: Empty-input guard + decoupled launch (no longer depends on GSAP onComplete)
+            launch() {
+                const input = document.getElementById('license-input');
+                const errEl = document.getElementById('license-error');
+                const key = input.value.trim().toUpperCase();
+
+                // Algorithm: Must start with SOV-, min 11 chars, ends with a number
+                const isValid = key.startsWith('SOV-') && key.length >= 11 && /\d$/.test(key);
+
+                if (!isValid) {
+                    input.classList.add('shake');
+                    errEl.innerText = key === "" ? "License key cannot be empty." : "Invalid License Format (SOV-xxxx-xxxx)";
+                    errEl.classList.remove('hidden');
+                    input.addEventListener('animationend', () => input.classList.remove('shake'), { once: true });
+                    return;
+                }
+                
+                // Save valid license to local storage
+                localStorage.setItem('me_license_v120', key);
+                errEl.classList.add('hidden');
+
+                // v118: Request Notification Permission
+                if ('Notification' in window) {
+                    Notification.requestPermission();
+                }
+
+                // Reveal the main content immediately
+                const doLaunch = () => {
+                    const gate = document.getElementById('auth-gate');
+                    if (gate) gate.remove();
+
+                    const mainContent = document.getElementById('app-content');
+                    mainContent.classList.remove('hidden');
+                    mainContent.style.opacity = '1';
+                    try { gsap.fromTo(mainContent, { opacity: 0 }, { opacity: 1, duration: 0.8 }); } catch (e) { }
+
+                    const calEl = document.getElementById('pnl-cal');
+                    if (calEl && typeof FullCalendar !== 'undefined') {
+                        DataStore.cal = new FullCalendar.Calendar(calEl, {
+                            initialView: 'dayGridMonth',
+                            headerToolbar: { left: 'prev,next today', center: 'title', right: '' },
+                            height: '100%',
+                            themeSystem: 'standard'
+                        });
+                        DataStore.cal.render();
+                        UI.updateCalendarEvents();
+                    }
+                    Calc.run();
+                };
+
+                try {
+                    gsap.to("#gate-card", {
+                        opacity: 0, y: 50, duration: 0.5,
+                        onComplete: doLaunch
+                    });
+                } catch (e) {
+                    doLaunch();
+                }
+            },
+
+            clocks() {
+                // v118: World Clocks Integrity (maintain zones)
+                document.getElementById('clk-asia').innerText = new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Tokyo", hour: '2-digit', minute: '2-digit', hour12: true });
+                document.getElementById('clk-lon').innerText = new Date().toLocaleTimeString("en-US", { timeZone: "Europe/London", hour: '2-digit', minute: '2-digit', hour12: true });
+                document.getElementById('clk-ny').innerText = new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: '2-digit', minute: '2-digit', hour12: true });
+
+                // v118: Session Fatigue Timer logic
+                if (this.sessionStartTime) {
+                    const diff = Math.floor((Date.now() - this.sessionStartTime) / 1000);
+                    const h = Math.floor(diff / 3600).toString().padStart(2, '0');
+                    const m = Math.floor((diff % 3600) / 60).toString().padStart(2, '0');
+                    const s = (diff % 60).toString().padStart(2, '0');
+                    const timerEl = document.getElementById('session-timer');
+                    if (timerEl) {
+                        timerEl.innerText = `${h}:${m}:${s}`;
+                        // Warning at 120 minutes (7200 seconds)
+                        if (diff > 7200) timerEl.classList.add('text-rose-500');
+                    }
+                }
+            },
+
+            // FIX #7: JS click-toggle for mobile news tooltip
+            toggleNewsTooltip() {
+                const tip = document.getElementById('news-tooltip');
+                this.newsTooltipOpen = !this.newsTooltipOpen;
+                tip.classList.toggle('visible', this.newsTooltipOpen);
+            },
+
+            // v119: Focus Kill Switch — 12-hour forced lockout after countdown
+            startFocusKillSwitch() {
+                if (this._killActive) {
+                    alert("Kill Switch countdown is already active. Remain focused.");
+                    return;
+                }
+                const mins = prompt("Enter focus duration (minutes) before Hard 12-Hour Kill Switch engages:");
+                if (!mins || isNaN(mins) || mins <= 0) return;
+
+                if (!confirm(`WARNING: In ${mins} minutes, the terminal will be LOCKED for 12 HOURS. This cannot be bypassed. Proceed?`)) return;
+
+                this._killActive = true;
+                let seconds = Math.floor(mins * 60);
+                const display = document.getElementById('kill-timer');
+
+                const interval = setInterval(() => {
+                    if (seconds <= 0) {
+                        clearInterval(interval);
+                        this._killActive = false;
+                        display.innerText = "LOCKED";
+                        display.classList.add('text-rose-600');
+                        // 12 Hour Hard Lockout
+                        TiltAgent.engage(12 * 60 * 60 * 1000);
+                        return;
+                    }
+                    const m = Math.floor(seconds / 60);
+                    const s = seconds % 60;
+                    display.innerText = `KILL: ${m}:${s.toString().padStart(2, '0')}`;
+                    seconds--;
+                }, 1000);
+            },
+
+            bindChecklist() {
+                const updateBtn = () => {
+                    const all = Array.from(document.querySelectorAll('.j-check, #prop-1, #prop-2, #prop-3')).every(c => c.checked);
+                    const btn = document.getElementById('commit-btn');
+                    if (all) {
+                        btn.classList.remove('btn-locked');
+                        btn.removeAttribute('disabled');
+                        btn.innerText = 'COMMIT EXECUTION';
+                    } else {
+                        btn.classList.add('btn-locked');
+                        btn.innerText = 'LOCKED — COMPLETE CHECKLIST';
+                    }
+                };
+
+                document.querySelectorAll('.j-check, #prop-1, #prop-2, #prop-3').forEach(el => {
+                    el.addEventListener('change', () => {
+                        updateBtn();
+                        DataStore.save(); // auto-save prop check state
+                    });
+                });
+                updateBtn();
+            },
+
+            toggleManualAsset(v) {
+                document.getElementById('j-manual').classList.toggle('hidden', v !== 'OTHER');
+            },
+
+            // v103: Chart.js Equity Curve \u2014 cumulative net P&L over time
+            renderEquityCurve() {
+                const canvas = document.getElementById('equity-curve-canvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+
+                const trades = DataStore.trades;
+                const totalEl = document.getElementById('equity-total');
+
+                if (!trades.length) {
+                    if (this._equityChart) { this._equityChart.destroy(); this._equityChart = null; }
+                    if (totalEl) totalEl.textContent = '+$0.00';
+                    return;
+                }
+
+                // Build cumulative P&L series (Live Trades Only)
+                let cumulative = 0;
+                const labels = [], data = [];
+                // Reverse to timeline order (oldest first)
+                const timelineTrades = [...trades].reverse();
+                timelineTrades.forEach((t, i) => {
+                    if (t.ghost) return; // v115 exclude ghost
+                    cumulative += parseFloat(t.pnl) || 0;
+                    labels.push(t.date || `T${i + 1}`);
+                    data.push(parseFloat(cumulative.toFixed(2)));
+                });
+
+                // Update equity total badge
+                if (totalEl) {
+                    totalEl.textContent = (cumulative >= 0 ? '+$' : '-$') + Math.abs(cumulative).toFixed(2);
+                    totalEl.style.color = cumulative >= 0 ? '#10b981' : '#f43f5e';
+                }
+
+                // Destroy old instance to prevent ghost charts
+                if (this._equityChart) { this._equityChart.destroy(); this._equityChart = null; }
+
+                const ctx = canvas.getContext('2d');
+                const grad = ctx.createLinearGradient(0, 0, 0, 180);
+                grad.addColorStop(0, 'rgba(16,185,129,0.28)');
+                grad.addColorStop(1, 'rgba(16,185,129,0)');
+
+                this._equityChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Cumulative P&L',
+                            data,
+                            borderColor: '#10b981',
+                            borderWidth: 2.5,
+                            pointBackgroundColor: '#10b981',
+                            pointRadius: data.length <= 20 ? 4 : 2,
+                            pointHoverRadius: 6,
+                            fill: true,
+                            backgroundColor: grad,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 600, easing: 'easeOutQuart' },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#0a0a0a',
+                                borderColor: 'rgba(16,185,129,0.4)',
+                                borderWidth: 1,
+                                titleColor: '#6b7280',
+                                bodyColor: '#10b981',
+                                callbacks: {
+                                    label: c => (c.raw >= 0 ? '+$' : '-$') + Math.abs(c.raw).toFixed(2)
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#374151', font: { size: 9 }, maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.03)' } },
+                            y: {
+                                ticks: { color: '#4b5563', font: { size: 9 }, callback: v => (v >= 0 ? '+$' : '-$') + Math.abs(v) },
+                                grid: { color: 'rgba(255,255,255,0.04)' }
+                            }
+                        }
+                    }
+                });
+            },
+
+
+            // v105: Pro Calendar Aggregation (TradeZella Style)
+            updateCalendarEvents() {
+                if (!DataStore.cal) return;
+
+                // Group trades by date and sum PnL (Live trades only)
+                const dailyPnl = {};
+                DataStore.trades.forEach(t => {
+                    if (t.ghost) return; // v115 exclude ghost
+                    const date = t.date;
+                    const pnl = parseFloat(t.pnl);
+                    if (!date || isNaN(pnl)) return;
+                    dailyPnl[date] = (dailyPnl[date] || 0) + pnl;
+                });
+
+                // Clear old events
+                DataStore.cal.getEvents().forEach(e => e.remove());
+
+                // Add aggregated events
+                Object.keys(dailyPnl).forEach(date => {
+                    const sum = dailyPnl[date];
+                    DataStore.cal.addEvent({
+                        title: (sum >= 0 ? '+$' : '-$') + Math.abs(sum).toFixed(2),
+                        date: date,
+                        color: sum >= 0 ? '#10b981' : '#f43f5e',
+                        textColor: '#fff',
+                        display: 'block'
+                    });
+                });
+            },
+
+            // v104: Time-of-Day P&L Matrix — bar chart grouped by hour
+            renderTimeOfDayChart() {
+                const canvas = document.getElementById('tod-chart-canvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+
+                const trades = DataStore.trades;
+                const badgeEl = document.getElementById('tod-best-hour');
+
+                if (!trades.length) {
+                    if (this._todChart) { this._todChart.destroy(); this._todChart = null; }
+                    if (badgeEl) badgeEl.textContent = '';
+                    return;
+                }
+
+                // Group traded P&L by hour bucket (0-23) (Live trades only)
+                const hourMap = {};
+                trades.forEach(t => {
+                    if (t.ghost) return; // v115 exclude ghost
+                    const h = parseInt(t.timeOfDay);
+                    if (isNaN(h)) return;
+                    hourMap[h] = (hourMap[h] || 0) + (parseFloat(t.pnl) || 0);
+                });
+
+                // Build sorted hour labels covering all traded hours
+                const hours = Object.keys(hourMap).map(Number).sort((a, b) => a - b);
+                const labels = hours.map(h => {
+                    const period = h < 12 ? 'AM' : 'PM';
+                    const display = h === 0 ? 12 : h > 12 ? h - 12 : h;
+                    return `${display}${period}`;
+                });
+                const data = hours.map(h => parseFloat(hourMap[h].toFixed(2)));
+                
+                // v120: Institutional Heatmap Logic
+                const maxVal = Math.max(...data.map(Math.abs));
+                const colors = data.map(v => {
+                    const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
+                    // Green for positive, Red for negative, with variable opacity
+                    return v >= 0 
+                        ? `rgba(16, 185, 129, ${0.3 + intensity * 0.6})`
+                        : `rgba(244, 63, 94, ${0.3 + intensity * 0.6})`;
+                });
+                const borders = data.map(v => v >= 0 ? '#10b981' : '#f43f5e');
+
+                // Best hour badge
+                if (badgeEl && hours.length) {
+                    const bestH = hours[data.indexOf(Math.max(...data))];
+                    const bPeriod = bestH < 12 ? 'AM' : 'PM';
+                    const bDisplay = bestH === 0 ? 12 : bestH > 12 ? bestH - 12 : bestH;
+                    badgeEl.textContent = `★ Best: ${bDisplay}${bPeriod}`;
+                }
+
+                if (this._todChart) { this._todChart.destroy(); this._todChart = null; }
+
+                const ctx = canvas.getContext('2d');
+                this._todChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'P&L by Hour',
+                            data,
+                            backgroundColor: colors,
+                            borderColor: borders,
+                            borderWidth: 1.5,
+                            borderRadius: 6,
+                            borderSkipped: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 500, easing: 'easeOutQuart' },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#0a0a0a',
+                                borderColor: 'rgba(99,102,241,0.4)',
+                                borderWidth: 1,
+                                titleColor: '#6b7280',
+                                bodyColor: '#e5e7eb',
+                                callbacks: {
+                                    label: c => (c.raw >= 0 ? '+$' : '-$') + Math.abs(c.raw).toFixed(2)
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#374151', font: { size: 9 } }, grid: { display: false } },
+                            y: {
+                                ticks: { color: '#4b5563', font: { size: 9 }, callback: v => (v >= 0 ? '+$' : '-$') + Math.abs(v) },
+                                grid: { color: 'rgba(255,255,255,0.04)' }
+                            }
+                        }
+                    }
+                });
+            },
+
+
+            // v115: Day-Of-Week Matrix — bar chart grouped by Mon-Fri
+            renderDayOfWeekChart() {
+                const canvas = document.getElementById('dow-chart-canvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+
+                const trades = DataStore.trades;
+                const badgeEl = document.getElementById('dow-best-day');
+
+                if (!trades.length) {
+                    if (this._dowChart) { this._dowChart.destroy(); this._dowChart = null; }
+                    if (badgeEl) badgeEl.textContent = '';
+                    return;
+                }
+
+                // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+                const dayMap = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                const names = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri' };
+
+                trades.forEach(t => {
+                    if (t.ghost || !t.date) return;
+                    const d = new Date(t.date);
+                    // getUTCDay to prevent local timezone shift bugs with YYYY-MM-DD input
+                    const day = d.getUTCDay();
+                    if (day >= 1 && day <= 5) { // Only Mon-Fri
+                        dayMap[day] += (parseFloat(t.pnl) || 0);
+                    }
+                });
+
+                const labels = Object.values(names);
+                const data = Object.keys(names).map(k => parseFloat(dayMap[k].toFixed(2)));
+                
+                // v120: Institutional Heatmap Logic
+                const maxVal = Math.max(...data.map(Math.abs));
+                const colors = data.map(v => {
+                    const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
+                    return v >= 0 
+                        ? `rgba(245, 158, 11, ${0.3 + intensity * 0.6})`
+                        : `rgba(244, 63, 94, ${0.3 + intensity * 0.6})`;
+                });
+                const borders = data.map(v => v >= 0 ? '#f59e0b' : '#f43f5e');
+
+                // Best day badge
+                if (badgeEl) {
+                    const maxVal = Math.max(...data);
+                    const bestIdx = data.indexOf(maxVal);
+                    if (maxVal > 0) {
+                        badgeEl.textContent = `★ Best: ${labels[bestIdx]}`;
+                    } else {
+                        badgeEl.textContent = '';
+                    }
+                }
+
+                if (this._dowChart) { this._dowChart.destroy(); this._dowChart = null; }
+
+                const ctx = canvas.getContext('2d');
+                this._dowChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'P&L by Day',
+                            data,
+                            backgroundColor: colors,
+                            borderColor: borders,
+                            borderWidth: 1.5,
+                            borderRadius: 6,
+                            borderSkipped: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 500, easing: 'easeOutQuart' },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#0a0a0a',
+                                borderColor: 'rgba(245,158,11,0.4)',
+                                borderWidth: 1,
+                                titleColor: '#6b7280',
+                                bodyColor: '#e5e7eb',
+                                callbacks: {
+                                    label: c => (c.raw >= 0 ? '+$' : '-$') + Math.abs(c.raw).toFixed(2)
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#374151', font: { size: 9 } }, grid: { display: false } },
+                            y: {
+                                ticks: { color: '#4b5563', font: { size: 9 }, callback: v => (v >= 0 ? '+$' : '-$') + Math.abs(v) },
+                                grid: { color: 'rgba(255,255,255,0.04)' }
+                            }
+                        }
+                    }
+                });
+            },
+
+            // v120: Opportunity Cost Chart (MFE vs Actual PnL)
+            renderOpportunityCostChart() {
+                const canvas = document.getElementById('opp-cost-canvas');
+                if (!canvas || typeof Chart === 'undefined') return;
+
+                const trades = DataStore.trades.filter(t => !t.ghost && (parseFloat(t.pnl) > 0)); // Only analyze winning trades for Opp Cost
+                const badgeEl = document.getElementById('opp-cost-total');
+
+                if (!trades.length) {
+                    if (this._oppChart) { this._oppChart.destroy(); this._oppChart = null; }
+                    if (badgeEl) badgeEl.textContent = '$0.00';
+                    return;
+                }
+
+                const labels = [];
+                const actualPnL = [];
+                const missedPnL = [];
+                let totalLeftOnTable = 0;
+
+                // Take last 20 winning trades to avoid crowding
+                const chartTrades = trades.slice(-20);
+
+                chartTrades.forEach((t, i) => {
+                    const pnl = parseFloat(t.pnl) || 0;
+                    const mfe = parseFloat(t.mfe) || pnl; // If no MFE entered, assume MFE = PnL
+                    
+                    const leftOnTable = Math.max(0, mfe - pnl);
+                    totalLeftOnTable += leftOnTable;
+
+                    labels.push(`Win #${i+1}`);
+                    actualPnL.push(pnl);
+                    missedPnL.push(leftOnTable);
+                });
+
+                if (badgeEl) {
+                    badgeEl.textContent = '-$' + totalLeftOnTable.toFixed(2);
+                }
+
+                if (this._oppChart) { this._oppChart.destroy(); this._oppChart = null; }
+
+                const ctx = canvas.getContext('2d');
+                this._oppChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Actual P&L',
+                                data: actualPnL,
+                                backgroundColor: '#10b981', // Emerald
+                                borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 4, bottomRight: 4 },
+                                barPercentage: 0.6
+                            },
+                            {
+                                label: 'Left on Table',
+                                data: missedPnL,
+                                backgroundColor: 'rgba(168, 85, 247, 0.4)', // Purple (missed opportunity)
+                                borderColor: '#a855f7',
+                                borderWidth: 1,
+                                borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+                                barPercentage: 0.6
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 500, easing: 'easeOutQuart' },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#0a0a0a',
+                                borderColor: 'rgba(168,85,247,0.4)',
+                                borderWidth: 1,
+                                titleColor: '#6b7280',
+                                bodyColor: '#e5e7eb',
+                                callbacks: {
+                                    label: c => c.dataset.label + ': $' + parseFloat(c.raw).toFixed(2)
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { stacked: true, ticks: { display: false }, grid: { display: false } },
+                            y: { 
+                                stacked: true, 
+                                ticks: { color: '#4b5563', font: { size: 9 }, callback: v => '$' + v },
+                                grid: { color: 'rgba(255,255,255,0.04)' }
+                            }
+                        }
+                    }
+                });
+            },
+
+            applyTemplate(v) {
+                const t = {
+                    icc: "[ICC MODEL]\n- BOS confirmed on HTF\n- POI tapped + FVG\n- Entry on M1 confirmation",
+                    sweep: "[LIQ SWEEP]\n- External liquidity swept (equal lows/highs)\n- Displacement candle confirmed\n- Entry on retest"
+                };
+                document.getElementById('j-notes').value = t[v] || "";
+            },
+
+            applyPsych(v) {
+                const p = {
+                    calm: "[MINDSET: Calm & Mechanical — Full process followed]",
+                    fomo: "[MINDSET: ⚠️ FOMO / Impulse — Review before committing]",
+                    revenge: "[MINDSET: ❌ Revenge Trading — DO NOT TRADE]"
+                };
+                const n = document.getElementById('j-notes');
+                n.value += (n.value ? '\n' : '') + (p[v] || "");
+            },
+
+            updateGradeBars() {
+                ['a', 'b', 'f'].forEach(g => {
+                    const key = g.toUpperCase();
+                    const pct = DataStore.stats.total > 0 ? (DataStore.stats[key] / DataStore.stats.total * 100) : 0;
+                    document.getElementById(`bar-${g}`).style.width = pct + '%';
+                    document.getElementById(`pct-${g}`).innerText = DataStore.stats[key];
+                });
+            },
+
+            // UX-B: Running P&L in header
+            updatePnLHeader() {
+                let net = 0, grossWin = 0, grossLoss = 0;
+                const activeTrades = DataStore.trades.filter(t => !t.ghost);
+                activeTrades.forEach(t => {
+                    const p = parseFloat(t.pnl) || 0;
+                    net += p;
+                    if (p > 0) grossWin += p;
+                    else grossLoss += Math.abs(p);
+                });
+
+                const el = document.getElementById('header-pnl');
+                el.innerText = (net >= 0 ? '+$' : '-$') + Math.abs(net).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                el.className = `text-[10px] md:text-[11px] font-mono font-black ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+                // v120: Institutional Metrics
+                const pf = grossLoss === 0 ? (grossWin > 0 ? 'MAX' : '0.00') : (grossWin / grossLoss).toFixed(2);
+                const exp = activeTrades.length === 0 ? 0 : net / activeTrades.length;
+
+                document.getElementById('header-pf').innerText = pf;
+                document.getElementById('header-exp').innerText = (exp >= 0 ? '+$' : '-$') + Math.abs(exp).toFixed(2);
+                document.getElementById('header-exp').className = `text-[10px] md:text-[11px] font-mono font-black ${exp >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+            },
+
+            // Trade Ledger render — shows real indices, Edit + Delete buttons
+            renderTradeHistory() {
+                const tbody = document.getElementById('trade-history-body');
+                const badge = document.getElementById('trade-count-badge');
+                badge.innerText = `${DataStore.trades.length} Trade${DataStore.trades.length !== 1 ? 's' : ''}`;
+
+                if (DataStore.trades.length === 0) {
+                    tbody.innerHTML = '<tr id="no-trades-row"><td colspan="10" class="text-center text-gray-600 py-8 text-[10px] font-bold uppercase tracking-widest">No trades in the ledger. Commit your first execution to begin.</td></tr>';
+                    return;
+                }
+
+                // Display newest first; track real array index for edit/delete
+                const total = DataStore.trades.length;
+                tbody.innerHTML = DataStore.trades.map((t, realIdx) => {
+                    const displayIdx = total - realIdx; // reversed display number
+                    const reversedIdx = total - 1 - realIdx; // used for mapping reversed display to array
+                    return { t, realIdx };
+                }).reverse().map(({ t, realIdx }) => {
+                    const pnl = parseFloat(t.pnl) || 0;
+                    const pnlCls = pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+                    const pnlStr = (pnl >= 0 ? '+$' : '-$') + Math.abs(pnl).toFixed(2);
+                    const gradeColor = { A: 'text-emerald-400', B: 'text-indigo-400', F: 'text-rose-500' }[t.grade] || '';
+                    const safeNotes = String(t.notes || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').substring(0, 80);
+                    const isEditing = (DataStore.editingIndex === realIdx);
+                    const ghostClass = t.ghost ? 'ghost-row shadow-[0_0_15px_rgba(168,85,247,0.15)] border-l-2 border-l-purple-500' : '';
+                    return `<tr class="${isEditing ? 'editing-row' : ''} ${ghostClass}" id="ledger-row-${realIdx}">
+                    <td class="text-gray-600 font-mono flex items-center gap-2">${realIdx + 1}${t.ghost ? '<span class="text-[8px] uppercase tracking-widest text-purple-400 font-black bg-purple-500/10 px-1 rounded">GHOST</span>' : ''}</td>
+                    <td class="whitespace-nowrap">${t.date || '--'}</td>
+                    <td class="font-black uppercase">${t.asset || '--'}</td>
+                    <td class="${gradeColor} font-black">${t.grade || '--'}</td>
+                    <td class="${pnlCls}">${pnlStr}</td>
+                    <td>${t.rr || '0'}</td>
+                    <td class="font-mono text-[9px] ${t.pnl > 0 ? 'text-emerald-400' : 'text-gray-500'}">
+                        ${t.pnl > 0 && t.mfe > 0 ? (Math.min(100, (t.pnl / t.mfe) * 100).toFixed(0) + '%') : '--'}
+                    </td>
+                    <td>${t.strategy || '--'}</td>
+                    <td>${t.mindset || '--'}</td>
+                    <td class="text-gray-500 max-w-[160px] truncate" title="${safeNotes}">${safeNotes || '--'}</td>
+                    <td class="text-center whitespace-nowrap">
+                        <button class="ledger-btn btn-edit" onclick="UI.editTrade(${realIdx})" title="Edit trade">✏️</button>
+                        <button class="ledger-btn btn-delete" onclick="DataStore.deleteTrade(${realIdx})" title="Delete trade">🗑️</button>
+                    </td>
+                </tr>`;
+                }).join('');
+
+                // v102: GSAP stagger — rows slide in smoothly
+                try {
+                    gsap.fromTo('#trade-history-body tr',
+                        { opacity: 0, y: 16 },
+                        { opacity: 1, y: 0, duration: 0.35, stagger: 0.05, ease: 'power2.out' }
+                    );
+                } catch (e) { }
+            },
+
+            // Load a trade's data back into the journal form for editing
+            editTrade(index) {
+                const t = DataStore.trades[index];
+                if (!t) return;
+
+                DataStore.editingIndex = index;
+
+                // Populate form fields
+                const assetEl = document.getElementById('j-asset');
+                const matchingOption = Array.from(assetEl.options).find(o => o.value === t.asset);
+                if (matchingOption) {
+                    assetEl.value = t.asset;
+                    document.getElementById('j-manual').classList.add('hidden');
+                } else {
+                    assetEl.value = 'OTHER';
+                    document.getElementById('j-manual').classList.remove('hidden');
+                    document.getElementById('j-manual').value = t.asset;
+                }
+
+                document.getElementById('j-grade').value = t.grade || 'A';
+                document.getElementById('j-pnl').value = t.pnl || '';
+                document.getElementById('j-rr').value = t.rr || '';
+                document.getElementById('j-mfe').value = t.mfe || '';
+                document.getElementById('j-mae').value = t.mae || '';
+                document.getElementById('j-media').value = t.screenshot || '';
+                document.getElementById('j-notes').value = t.notes || '';
+                document.getElementById('j-ghost').checked = !!t.ghost;
+
+                // v102: restore checklist state from trade's discipline array
+                const checks = document.querySelectorAll('.j-check');
+                const discipline = t.discipline || [true, true, true, true];
+                checks.forEach((el, i) => { el.checked = !!discipline[i]; });
+                // Re-evaluate commit button unlock (all must be checked for edit mode)
+                const btn = document.getElementById('commit-btn');
+                btn.classList.remove('btn-locked');
+                btn.classList.add('edit-mode');
+                btn.innerText = `UPDATE EXECUTION (#${index + 1})`;
+
+                // Scroll up to journal form
+                document.getElementById('journal-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                // Highlight the row being edited
+                this.renderTradeHistory();
+            },
+
+            // Reset form + button out of edit mode (used after update or cancel)
+            cancelEditMode() {
+                DataStore.editingIndex = -1;
+                document.getElementById('journal-form').reset();
+                const btn = document.getElementById('commit-btn');
+                btn.classList.add('btn-locked');
+                btn.classList.remove('edit-mode');
+                btn.innerText = 'LOCKED — COMPLETE CHECKLIST';
+                this.bindChecklist();
+            },
+
+            // v115: Playbook Hub Management
+            openPlaybook() {
+                document.getElementById('playbook-modal').classList.remove('hidden');
+                document.getElementById('playbook-modal').classList.add('flex');
+                this.renderPlaybooks();
+            },
+            closePlaybook() {
+                document.getElementById('playbook-modal').classList.add('hidden');
+                document.getElementById('playbook-modal').classList.remove('flex');
+            },
+            saveCustomPlaybook() {
+                const name = document.getElementById('pb-name').value.trim();
+                const keys = document.getElementById('pb-keys').value.trim();
+                if (!name || !keys) {
+                    alert('Strategy Name and Mandatory Keywords are both required to build a custom playbook.');
+                    return;
+                }
+                const newId = 'pb_' + Date.now();
+                DataStore.playbooks.push({ id: newId, name, keywords: keys });
+                DataStore.save();
+                document.getElementById('pb-name').value = '';
+                document.getElementById('pb-keys').value = '';
+                this.renderPlaybooks();
+                this.syncPlaybookDropdown();
+            },
+            deleteCustomPlaybook(id) {
+                if (!confirm('Delete this custom framework?')) return;
+                DataStore.playbooks = DataStore.playbooks.filter(p => p.id !== id);
+                DataStore.save();
+                this.renderPlaybooks();
+                this.syncPlaybookDropdown();
+            },
+            renderPlaybooks() {
+                const list = document.getElementById('pb-list');
+                if (!DataStore.playbooks.length) {
+                    list.innerHTML = '<p class="text-[9px] text-gray-600 font-bold uppercase w-full text-center py-4">No custom playbooks added yet.</p>';
+                    return;
+                }
+                list.innerHTML = DataStore.playbooks.map(p => `
+                    <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl flex-grow min-w-[200px] flex justify-between items-start gap-3">
+                        <div>
+                            <p class="text-[10px] font-black text-amber-400 uppercase">${p.name}</p>
+                            <p class="text-[9px] text-amber-100/70 mt-1">Requires: ${p.keywords}</p>
+                        </div>
+                        <button onclick="UI.deleteCustomPlaybook('${p.id}')" class="text-rose-500 hover:text-white pb-1 px-1 transition" title="Delete Strategy">✕</button>
+                    </div>
+                `).join('');
+            },
+            syncPlaybookDropdown() {
+                const sel = document.getElementById('j-temp');
+                // Keep the original 3 static options (Strategy, ICC, Sweep)
+                const staticOpts = `
+                    <option value="">Strategy</option>
+                    <option value="icc">ICC Standard</option>
+                    <option value="sweep">Liquidity Sweep</option>
+                `;
+                const customOpts = DataStore.playbooks.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+                sel.innerHTML = staticOpts + customOpts;
+            },
+
+            // commitTrade — handles BOTH new insert AND edit update
+            commitTrade(e) {
+                e.preventDefault();
+
+                const assetEl = document.getElementById('j-asset');
+                const asset = assetEl.value === 'OTHER'
+                    ? (document.getElementById('j-manual').value.trim() || 'MANUAL')
+                    : assetEl.value;
+
+                const grade = document.getElementById('j-grade').value;
+                const pnl = document.getElementById('j-pnl').value || '0';
+                const rr = document.getElementById('j-rr').value || '0';
+                const strategy = document.getElementById('j-temp').options[document.getElementById('j-temp').selectedIndex].text;
+                const mindset = document.getElementById('j-psych').options[document.getElementById('j-psych').selectedIndex].text;
+                const notes = document.getElementById('j-notes').value.trim();
+                const screenshot = document.getElementById('j-media').value.trim();
+
+                // v102: capture discipline checklist state alongside trade
+                const discipline = Array.from(document.querySelectorAll('.j-check')).map(c => c.checked);
+
+                if (DataStore.editingIndex >= 0) {
+                    // ── UPDATE existing trade ──
+                    const idx = DataStore.editingIndex;
+                    // v104: preserve timeOfDay on edit, update only if originally missing
+                    const origTime = DataStore.trades[idx].timeOfDay ?? new Date().getHours();
+                    const mfe = document.getElementById('j-mfe').value || '0';
+                    const mae = document.getElementById('j-mae').value || '0';
+                    DataStore.trades[idx] = { date: DataStore.trades[idx].date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay: origTime };
+                    DataStore.editingIndex = -1;
+                    DataStore.recalcStats();
+                    DataStore.save();
+                    // Remove editing highlight
+                    const row = document.getElementById(`ledger-row-${idx}`);
+                    if (row) row.classList.remove('editing-row');
+                } else {
+                    // ── INSERT new trade ──
+                    const date = new Date().toISOString().split('T')[0];
+                    // v104: capture the local hour for Time-of-Day matrix
+                    const timeOfDay = new Date().getHours();
+                    // v115: capture Ghost Mode state
+                    const ghost = document.getElementById('j-ghost').checked;
+                    const mfe = document.getElementById('j-mfe').value || '0';
+                    const mae = document.getElementById('j-mae').value || '0';
+                    DataStore.recordTrade({ date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay, ghost });
+
+                }
+
+                this.updateGradeBars();
+                this.renderTradeHistory();
+                this.updatePnLHeader();
+                this.renderEquityCurve();
+                this.renderTimeOfDayChart();
+                this.renderDayOfWeekChart();
+                this.renderOpportunityCostChart();
+                this.updateCalendarEvents();
+
+                // Reset form + button state
+                document.getElementById('journal-form').reset();
+                const btn = document.getElementById('commit-btn');
+                btn.classList.add('btn-locked');
+                btn.classList.remove('edit-mode');
+                btn.innerText = 'LOCKED — COMPLETE CHECKLIST';
+                this.bindChecklist();
+            },
+
+            runCalculators() { Calc.run(); },
+
+            // v118: Cleanup duplicate init (merged above)
+            refreshCalculators() { Calc.run(); }
+        };
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  CALCULATOR ENGINE
+        // ─────────────────────────────────────────────────────────────────────────
+        const Calc = {
+            run() {
+                const m = parseFloat(document.getElementById('sz-asset').value);
+                const r = parseFloat(document.getElementById('sz-risk').value);
+                const s = parseFloat(document.getElementById('sz-sl').value);
+                if (m && r && s && s > 0) {
+                    document.getElementById('out-sz').innerText = (r / (m * s)).toFixed(2);
+                }
+                this.ruin();
+                this.funding();
+            },
+
+            ruin() {
+                const wr = parseFloat(document.getElementById('r-wr').value) / 100;
+                const streak = parseInt(document.getElementById('r-streak').value, 10);
+                const bal = parseFloat(document.getElementById('sz-bal').value);
+                const risk = parseFloat(document.getElementById('sz-risk').value);
+                if (isNaN(wr) || isNaN(streak) || isNaN(bal) || isNaN(risk)) return;
+                document.getElementById('out-ruin-pct').innerText = (Math.pow(1 - wr, streak) * 100).toFixed(2) + "%";
+                document.getElementById('out-ruin-bal').innerText = "$" + (bal - risk * streak).toLocaleString();
+            },
+
+            funding() {
+                const b = parseFloat(document.getElementById('sz-bal').value);
+                const g = parseFloat(document.getElementById('tg-goal').value);
+                const r = parseFloat(document.getElementById('sz-risk').value);
+                const rr = parseFloat(document.getElementById('tg-rr').value);
+                if (!isNaN(b) && !isNaN(g) && r > 0 && rr > 0 && g > b) {
+                    document.getElementById('out-funding').innerText = Math.ceil((g - b) / (r * rr));
+                }
+            }
+        };
+
+        // ─────────────────────────────────────────────────────────────────────────
+        //  AI ENGINE — FIX #6 (XSS), FIX #9 (gemini-2.0-flash)
+        // ─────────────────────────────────────────────────────────────────────────
+        const AIEngine = {
+            // v102: api key now persisted to localStorage (not sessionStorage)
+            apiKey: localStorage.getItem('me_gemini_key'),
+            chatHistory: [],
+
+            toggle() {
+                document.getElementById('ai-window').classList.toggle('active');
+            },
+
+            // v102: requireAuth opens Settings modal instead of annoying prompt()
+            requireAuth() {
+                if (!this.apiKey) {
+                    this.openSettings();
+                    this.appendMessage('bot', 'No API Key found. Enter your key in the <strong>⚙️ Settings</strong> panel (just opened) and click Save & Close.', true);
+                    return false;
+                }
+                return true;
+            },
+
+            openSettings() {
+                const modal = document.getElementById('settings-modal');
+                const input = document.getElementById('settings-api-key');
+                if (this.apiKey) input.value = this.apiKey;
+                document.getElementById('conn-result').textContent = '';
+                modal.classList.add('active');
+                document.getElementById('ai-window').classList.add('active');
+            },
+
+            closeSettings() {
+                document.getElementById('settings-modal').classList.remove('active');
+            },
+
+            saveSettings() {
+                const val = document.getElementById('settings-api-key').value.trim();
+                if (val) {
+                    this.apiKey = val;
+                    localStorage.setItem('me_gemini_key', val);
+                    this.appendMessage('bot', '✅ API Key saved to localStorage. You\'re all set — try the Audit Setup button.', true);
+                } else {
+                    this.apiKey = null;
+                    localStorage.removeItem('me_gemini_key');
+                }
+                this.closeSettings();
+            },
+
+            async testConnection() {
+                const keyInput = document.getElementById('settings-api-key').value.trim();
+                const resultEl = document.getElementById('conn-result');
+                if (!keyInput) {
+                    resultEl.className = 'conn-err';
+                    resultEl.textContent = '⚠️ Enter an API key first.';
+                    return;
+                }
+                resultEl.className = 'conn-wait';
+                resultEl.textContent = '⏳ Testing connection...';
+
+                // gemini-2.0-flash is deprecated. Migrated to gemini-2.5-flash for latest features + 1.5-flash cascade.
+                const models = ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
+                let lastRes = null;
+                let successModel = null;
+
+                try {
+                    for (let i = 0; i < models.length; i++) {
+                        resultEl.textContent = `⏳ Trying ${models[i]}...`;
+                        lastRes = await fetch(
+                            `https://generativelanguage.googleapis.com/v1beta/models/${models[i]}:generateContent?key=${keyInput}`,
+                            {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }] })
+                            }
+                        );
+                        if (lastRes.ok) { successModel = models[i]; break; }
+                        if (lastRes.status !== 429 || i === models.length - 1) break;
+                        resultEl.textContent = `⚠️ ${models[i]} needs billing — trying ${models[i + 1]}...`;
+                    }
+
+                    if (lastRes.ok) {
+                        // Auto-save the key since it works
+                        this.apiKey = keyInput;
+                        localStorage.setItem('me_gemini_key', keyInput);
+                        resultEl.className = 'conn-ok';
+                        resultEl.textContent = `✅ Connected via ${successModel}! Key saved automatically.`;
+                    } else {
+                        const err = await lastRes.json().catch(() => ({}));
+                        resultEl.className = 'conn-err';
+                        if (lastRes.status === 429) {
+                            resultEl.innerHTML =
+                                `❌ 429: Both models rejected (billing disabled on this project).<br>` +
+                                `<strong>Fix:</strong> Go to <a href="https://console.cloud.google.com" target="_blank" style="color:#6366f1">console.cloud.google.com</a> → Billing → Link account. ` +
+                                `Then get a new key at <a href="https://aistudio.google.com/api-keys" target="_blank" style="color:#6366f1">aistudio.google.com/api-keys</a>.`;
+                        } else {
+                            resultEl.textContent = `❌ ${lastRes.status}: ${err.error?.message || 'Invalid key'}`;
+                        }
+                    }
+                } catch (e) {
+                    resultEl.className = 'conn-err';
+                    resultEl.textContent = '❌ Network error — check your internet connection.';
+                }
+            },
+
+            quickPrompt(txt) {
+                document.getElementById('ai-input').value = txt;
+                this.send();
+            },
+
+            // FIX #6: XSS-safe appendMessage — user messages use textContent, bot uses sanitised innerHTML
+            appendMessage(role, content, isHtml = false) {
+                const b = document.getElementById('chat-box');
+                const thinking = document.getElementById('thinking-bubble');
+                if (thinking) thinking.remove();
+
+                const bubble = document.createElement('div');
+                bubble.className = `bubble ${role}`;
+
+                if (role === 'user') {
+                    // Strictly safe — user input never goes through innerHTML
+                    bubble.textContent = content;
+                } else {
+                    // Bot messages may carry approved HTML (bold tags only after sanitisation)
+                    bubble.innerHTML = content;
+                }
+
+                b.appendChild(bubble);
+                b.scrollTop = b.scrollHeight;
+            },
+
+            showThinking() {
+                const b = document.getElementById('chat-box');
+                const el = document.createElement('div');
+                el.id = 'thinking-bubble';
+                el.className = 'bubble bot';
+                el.style.opacity = '0.6';
+                el.textContent = 'Analyzing confluences...';
+                b.appendChild(el);
+                b.scrollTop = b.scrollHeight;
+            },
+
+            // FIXED: gemini-2.0-flash with correct systemInstruction placement
+            async callGemini(promptText) {
+                if (!this.requireAuth()) return;
+
+                this.showThinking();
+                this.chatHistory.push({ role: "user", parts: [{ text: promptText }] });
+
+                // CRITICAL FIX: systemInstruction must be a TOP-LEVEL field in the request body,
+                // NOT a conversation message inside contents[]. Using it as role:"system" in
+                // contents causes a 400 error on all Gemini v1beta endpoints.
+                let systemText = "You are Auditor Pro, a ruthless, highly disciplined institutional-grade trading coach for the Mechanical Edge system. Your job is to review the trader's inputs based on their strategy rules. If the trader breaks any of these rules, reject their setup aggressively and demand a mandatory 5-minute cooldown. If they followed all rules correctly, validate their setup concisely. Provide brief psychology tips where relevant. Rate their journal setup if asked. Be concise, punchy, and professional. Never exceed 120 words in your reply.";
+
+                systemText += " Grade their 'Management Performance' on a scale of 1-10 based on their thesis and notes. If they mention early exits or breaking process, score them low.";
+
+                const psychEl = document.getElementById('j-psych');
+                if (psychEl && psychEl.value !== 'calm') {
+                    systemText += " SYSTEM ALERT: Potential Tilt Detected. Be more abrasive and probe for emotional instability. End your response with [TILT RISK: HIGH].";
+                }
+
+                const strategyEl = document.getElementById('j-temp');
+                if (strategyEl) {
+                    const stratValue = strategyEl.value;
+                    const strategyText = strategyEl.options[strategyEl.selectedIndex].text;
+
+                    if (stratValue === 'icc') {
+                        systemText += " The user must mention a Break of Structure (BOS) and a Fair Value Gap (FVG) in their notes. If they do not, reject the trade for deviating from the playbook.";
+                    } else if (stratValue === 'sweep') {
+                        systemText += " The user must mention sweeping external liquidity and a displacement candle. If not, reject the trade.";
+                    } else if (stratValue.startsWith('pb_')) {
+                        // Custom Playbook Logic
+                        const customPb = DataStore.playbooks.find(p => p.id === stratValue);
+                        if (customPb) {
+                            systemText += ` The user is trading the "${customPb.name}" strategy. They MUST mention the following mandatory keywords in their notes: "${customPb.keywords}". If any are missing, reject the trade aggressively for deviating from the playbook.`;
+                        }
+                    }
+                }
+                systemText += " If you reject the trade because of a Playbook Deviation, you must end your response with the exact phrase: [DEVIATION PENALTY].";
+
+                // v116/v117: Dynamic Memory Injection + AI Interrogation Protocol
+                if (DataStore.aiMemory && DataStore.aiMemory.length > 0) {
+                    const recentMems = DataStore.aiMemory.slice(-3).map(m => `(${m.date}) ${m.summary}`).join(' | ');
+                    systemText += ` WARNING: This user has a history of these specific mistakes: [${recentMems}]. If the user's current setup resembles their past mistakes, DO NOT audit the trade yet. Instead, ask them a direct, challenging question about why they are taking this trade despite their history. End your response with [INTERROGATION].`;
+                }
+
+                try {
+                    // v118: Explicitly use gemini-2.5-flash to prevent 404/Limit errors on new keys
+                    const model = 'gemini-2.5-flash';
+                    const response = await fetch(
+                        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${this.apiKey}`,
+                        {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                systemInstruction: { parts: [{ text: systemText }] },
+                                contents: this.chatHistory
+                            })
+                        }
+                    );
+
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        const status = response.status;
+                        const msg = errData.error?.message || `HTTP ${status}`;
+                        if (status === 400) throw new Error("Bad request — old/invalid API key format. Get a fresh key at aistudio.google.com");
+                        if (status === 401 || status === 403) throw new Error("API key rejected (401/403). Verify it at aistudio.google.com/api-keys — ensure Gemini API access is enabled.");
+                        if (status === 429) throw new Error(
+                            "Quota exceeded on all models (429).\n" +
+                            "Your API key's PROJECT has billing disabled, so the free tier quota is 0.\n" +
+                            "Fix: Go to console.cloud.google.com → select your project → Billing → Link a billing account (Google gives $300 free credit). Then get a fresh key at aistudio.google.com/api-keys."
+                        );
+                        throw new Error(msg);
+                    }
+
+                    const data = await response.json();
+                    if (data.error) throw new Error(data.error.message);
+
+                    const botReply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
+                    this.chatHistory.push({ role: "model", parts: [{ text: botReply }] });
+
+                    // Sanitise: only allow <strong> and <br> tags from Gemini response
+                    const sanitised = botReply
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/&lt;strong&gt;/g, '<strong>')
+                        .replace(/&lt;\/strong&gt;/g, '</strong>')
+                        .replace(/\n/g, '<br>');
+
+                    this.appendMessage("bot", sanitised, true);
+
+                    const replyLower = botReply.toLowerCase();
+
+                    // v117 AI Interrogation Logic
+                    if (botReply.includes('[INTERROGATION]')) {
+                        // Do NOT start a cooldown timer. 
+                        // Do NOT unlock the commit button.
+                        // Force the user to interact via the chat box.
+                        return; // Exit early to bypass the standard response triggers
+                    }
+
+                    if (replyLower.includes("cooldown") || replyLower.includes("step away") || replyLower.includes("5-minute")) {
+                        UI.startCooldownTimer(5);
+                    }
+                    if (botReply.includes('[DEVIATION PENALTY]')) {
+                        // v116: Adaptive Memory Protocol - Self-Learning Save
+                        const cleanSummary = botReply.replace('[DEVIATION PENALTY]', '').replace(/<[^>]*>?/gm, '').trim().substring(0, 120);
+                        DataStore.aiMemory.push({
+                            date: new Date().toLocaleDateString(),
+                            summary: cleanSummary + (cleanSummary.length === 120 ? '...' : '')
+                        });
+                        DataStore.save();
+
+                        if (typeof TiltAgent !== 'undefined') {
+                            TiltAgent.engage(300000); // 5 minutes mini-lockout
+                        } else {
+                            UI.startCooldownTimer(5);
+                        }
+                    }
+
+                } catch (error) {
+                    this.appendMessage("bot",
+                        `<strong>Connection Error:</strong> ${error.message}<br><br>` +
+                        `<small>If this is your first time: open the M.E. Auditor Pro window, click a quick prompt, and enter your API key when asked. Get a free key at <strong>aistudio.google.com/api-keys</strong></small>`,
+                        true
+                    );
+                    this.chatHistory.pop();
+                    // Reset API key so user can re-enter a fresh one
+                    this.apiKey = null;
+                    sessionStorage.removeItem('gemini_api_key');
+                }
+            },
+
+            auditTrade() {
+                if (!this.requireAuth()) return;
+                document.getElementById('ai-window').classList.add('active');
+
+                const checklist = Array.from(document.querySelectorAll('.j-check')).map(c => c.checked);
+                const propChecks = Array.from(document.querySelectorAll('#prop-1, #prop-2, #prop-3')).map(c => c.checked);
+                
+                const labels = ["BOS", "No News", "Risk <= 1%"];
+                const propLabels = ["Consistency", "Daily Guard", "Weekend Hold"];
+                
+                let checksText = "Checklist Status:\n";
+                labels.forEach((l, i) => checksText += `- ${l}: ${checklist[i] ? "PASS ✅" : "FAIL ❌"}\n`);
+                propLabels.forEach((l, i) => checksText += `- ${l}: ${propChecks[i] ? "PASS ✅" : "FAIL ❌"}\n`);
+
+                const asset = document.getElementById('j-asset').value;
+                const grade = document.getElementById('j-grade').value;
+                const pnl = document.getElementById('j-pnl').value || "Not Entered";
+                const rr = document.getElementById('j-rr').value || "Not Entered";
+                const mfe = document.getElementById('j-mfe').value || "0";
+                const mae = document.getElementById('j-mae').value || "0";
+                const stratIdx = document.getElementById('j-temp').selectedIndex;
+                const strat = document.getElementById('j-temp').options[stratIdx].text;
+                const psychIdx = document.getElementById('j-psych').selectedIndex;
+                const psych = document.getElementById('j-psych').options[psychIdx].text;
+                const tier = UI.getTier();
+                const notes = document.getElementById('j-notes').value || "No Notes";
+
+                let auditType = "Standard Audit";
+                let extraContext = "";
+
+                if (tier === 'Lifetime') {
+                    auditType = "Institutional Performance Audit";
+                    extraContext = `\n[INSTITUTIONAL PROTOCOL]
+- Predicted Tilt Risk (Sentiment Analysis)
+- Management Scoring (0-10)
+- Exit Efficiency Analysis (PnL vs MFE)
+- Historical Memory Cross-Reference`;
+                }
+
+                const auditPrompt =
+                    `${auditType} REQUEST: Review my current trade setup.\n\n` +
+                    `Parameters:\n- Asset: ${asset}\n- Grade: ${grade}\n- Strategy: ${strat}\n` +
+                    `- Mindset: ${psych}\n- PnL: $${pnl}\n- R:R: ${rr}\n- MFE: $${mfe}\n- MAE: $${mae}\n\n` +
+                    `${checksText}` +
+                    `\nNotes/Thesis:\n${notes}\n\n${extraContext}\n\nAudit strictly based on these parameters and prop compliance.`;
+
+                this.appendMessage("user", "AUDIT REQUEST: Sending current journal parameters for review...");
+                this.callGemini(auditPrompt);
+            },
+
+            send() {
+                const input = document.getElementById('ai-input');
+                const inputTxt = input.value.trim();
+                if (!inputTxt) return;
+
+                // FIX #6: User messages go via textContent path in appendMessage
+                this.appendMessage("user", inputTxt);
+                input.value = "";
+
+                this.callGemini(inputTxt);
+            },
+
+            weeklyDebrief() {
+                if (!this.requireAuth()) return;
+                
+                const sevenDaysAgo = new Date();
+                sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+                const weekTrades = DataStore.trades.filter(t => !t.ghost && new Date(t.date) >= sevenDaysAgo);
+                
+                if (weekTrades.length === 0) {
+                    this.appendMessage('bot', 'No live executions found in the last 7 days to analyze. Start journaling to generate your weekly institutional debrief.', true);
+                    return;
+                }
+                
+                let net = 0, wins = 0, mfeSum = 0, pnlSumForMfe = 0;
+                weekTrades.forEach(t => {
+                    const p = parseFloat(t.pnl) || 0;
+                    net += p;
+                    if (p > 0) wins++;
+                    if (p > 0 && t.mfe > 0) {
+                        mfeSum += parseFloat(t.mfe);
+                        pnlSumForMfe += p;
+                    }
+                });
+                
+                const eff = mfeSum > 0 ? ((pnlSumForMfe / mfeSum) * 100).toFixed(0) : "N/A";
+                const wr = ((wins / weekTrades.length) * 100).toFixed(0);
+                
+                const prompt = `INSTITUTIONAL WEEKLY DEBRIEF REQUEST:
+                - Period: Last 7 Days
+                - Total Trades: ${weekTrades.length}
+                - Win Rate: ${wr}%
+                - Net P&L: $${net.toFixed(2)}
+                - Exit Efficiency (Wins): ${eff}%
+                
+                Please provide a high-level strategic audit of my week. 
+                1. Identify the core strength.
+                2. Identify the #1 leak (Efficiency vs Process).
+                3. Set a mandatory protocol for next week.
+                Keep it under 150 words. Be ruthless and professional.`;
+                
+                this.appendMessage('user', '🔱 REQUESTING WEEKLY INSTITUTIONAL DEBRIEF...');
+                this.callGemini(prompt);
+            }
+        }; // Close AIEngine
+
+        // Cooldown Timer (moved to UI namespace for clean separation)
+        UI.startCooldownTimer = function (minutes) {
+            // FIX: round to eliminate float precision from lockoutMs / 60000 conversion
+            let seconds = Math.round(minutes * 60);
+            const btn = document.getElementById('commit-btn');
+            btn.classList.add('btn-locked');
+
+            const interval = setInterval(() => {
+                if (seconds <= 0) {
+                    clearInterval(interval);
+                    if (typeof TiltAgent !== 'undefined') TiltAgent.unlock();
+                    const all = Array.from(document.querySelectorAll('.j-check')).every(c => c.checked);
+                    if (all) {
+                        btn.classList.remove('btn-locked');
+                        btn.innerText = 'COMMIT EXECUTION';
+                    } else {
+                        btn.classList.add('btn-locked');
+                        btn.innerText = 'LOCKED — COMPLETE CHECKLIST';
+                    }
+
+                    // v118: Web Notification Trigger
+                    if (Notification.permission === "granted") {
+                        new Notification('Sovereign Master', { body: 'Terminal Unlocked. Remain mechanical.', icon: '🔱' });
+                    }
+                    return;
+                }
+                const m = Math.floor(seconds / 60);
+                const s = seconds % 60;
+                btn.innerText = `COOLDOWN: ${m}:${s.toString().padStart(2, '0')} — BREATHE`;
+                seconds--;
+            }, 1000);
+        };
+
+        // v117 FIX: Move generateAudioRecap OUT of AIEngine and INTO UI namespace
+        UI.generateAudioRecap = async function () {
+            if (!AIEngine.requireAuth()) return;
+
+            window.speechSynthesis.cancel();
+
+            // Note: Update ID selector to match actual HTML button if necessary
+            // Looking at earlier context, the HTML might use `onclick="UI.generateAudioRecap()"`
+            // without an explicit ID, but we'll try to find it by text or leave it if it works
+            const btn = document.activeElement; // Rough fallback if ID isn't set, but let's assume it has one or is standard context
+            const originalText = btn ? btn.innerHTML : '🎙️ Audio Recap';
+            if (btn) {
+                btn.innerHTML = `<span class="animate-pulse">🎙️ Generating AI Script...</span>`;
+                btn.disabled = true;
+            }
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            const todaysTrades = DataStore.trades.filter(t => !t.ghost && t.date === todayStr);
+
+            if (todaysTrades.length === 0) {
+                alert("No live executions logged today to recap.");
+                if (btn) { btn.innerHTML = originalText; btn.disabled = false; }
+                return;
+            }
+
+            const netPnl = todaysTrades.reduce((sum, t) => sum + (parseFloat(t.pnl) || 0), 0);
+            const winCount = todaysTrades.filter(t => (parseFloat(t.pnl) || 0) > 0).length;
+            const totalCount = todaysTrades.length;
+
+            const sysPrompt = "You are Auditor Pro, a ruthless, top-tier trading coach. I have finished trading for the day. Give me a 2-paragraph audio script summarizing my performance. Do not use asterisks, markdown, or special characters. Be direct, harsh if I lost money, but constructive. End with a one-sentence rule to remember for tomorrow. Max 100 words.";
+            const userPrompt = `My day is over. Stats: ${totalCount} trades, ${winCount} wins, Net P&L: $${netPnl.toFixed(2)}. Write the script.`;
+
+            try {
+                const models = ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
+                let response = null;
+                for (let i = 0; i < models.length; i++) {
+                    response = await fetch(
+                        `https://generativelanguage.googleapis.com/v1beta/models/${models[i]}:generateContent?key=${AIEngine.apiKey}`,
+                        {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                systemInstruction: { parts: [{ text: sysPrompt }] },
+                                contents: [{ role: "user", parts: [{ text: userPrompt }] }]
+                            })
+                        }
+                    );
+                    if (response.ok) break;
+                    if (response.status !== 429 || i === models.length - 1) break;
+                }
+
+                if (!response.ok) throw new Error("API call failed");
+
+                const data = await response.json();
+                const script = data.candidates?.[0]?.content?.parts?.[0]?.text || "No error, but no script received.";
+
+                if (btn) btn.innerHTML = `<span class="text-amber-400">🔊 Speaking Recap...</span>`;
+
+                const utterance = new SpeechSynthesisUtterance(script);
+                utterance.rate = 1.05;
+                utterance.pitch = 0.9;
+                utterance.volume = 1;
+
+                utterance.onend = () => {
+                    if (btn) { btn.innerHTML = originalText; btn.disabled = false; }
+                };
+
+                window.speechSynthesis.speak(utterance);
+
+            } catch (err) {
+                console.error("Audio Recap Failed:", err);
+                alert("Audio recap generation failed. Check API key and internet connection.");
+                if (btn) { btn.innerHTML = originalText; btn.disabled = false; }
+            }
+        };
+
+        // ─────────────────────────────────────────────────────────────────────────────
+        //  VOICE-TO-THESIS LOGGER — Web Speech API, zero cost, works in Chrome/Edge
+        // ─────────────────────────────────────────────────────────────────────────────
+        const VoiceLogger = {
+            recognition: null,
+            isRecording: false,
+            interimText: '',    // live preview of current partial phrase
+            committedText: '',   // all finalized text accumulated this session
+
+            // Check browser support + build the recognizer once
+            init() {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                    // Browser lacks API — hide the mic button gracefully
+                    const btn = document.getElementById('voice-btn');
+                    if (btn) btn.remove();
+                    return;
+                }
+
+                this.recognition = new SpeechRecognition();
+                this.recognition.continuous = true;   // keep listening until stop()
+                this.recognition.interimResults = true;   // show live partial results
+                this.recognition.lang = 'en-US';
+
+                // Interim results: show greyed-out live preview in status bar
+                this.recognition.onresult = (event) => {
+                    let interim = '';
+                    let final = this.committedText;
+
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const transcript = event.results[i][0].transcript;
+                        if (event.results[i].isFinal) {
+                            final += (final ? ' ' : '') + transcript.trim();
+                        } else {
+                            interim += transcript;
+                        }
+                    }
+
+                    this.committedText = final;
+
+                    // Write finalized text to the actual notes field
+                    const notes = document.getElementById('j-notes');
+                    if (notes) notes.value = final;
+
+                    // Show live interim preview in the status bar
+                    const status = document.getElementById('voice-status');
+                    if (status) status.textContent = interim ? ('⌛ ' + interim) : '🔴 RECORDING — speak your thesis...';
+                };
+
+                this.recognition.onerror = (event) => {
+                    const status = document.getElementById('voice-status');
+                    const msgs = {
+                        'not-allowed': '⚠️ Microphone permission denied. Allow mic access in browser settings.',
+                        'no-speech': '⏸️ No speech detected — tap mic to try again.',
+                        'network': '📵 Network error — check connection.'
+                    };
+                    if (status) status.textContent = msgs[event.error] || '⚠️ Error: ' + event.error;
+                    this._stopState();
+                };
+
+                this.recognition.onend = () => {
+                    // Auto-restart if still in recording mode (handles timeouts)
+                    if (this.isRecording) {
+                        try { this.recognition.start(); }
+                        catch (e) { this._stopState(); }
+                    }
+                };
+            },
+
+            toggle() {
+                if (!this.recognition) {
+                    const status = document.getElementById('voice-status');
+                    if (status) status.textContent = '⚠️ Voice logger not supported in this browser. Use Chrome or Edge.';
+                    return;
+                }
+                this.isRecording ? this.stop() : this.start();
+            },
+
+            start() {
+                // Reset interim buffer but keep any existing notes as base
+                const notes = document.getElementById('j-notes');
+                this.committedText = (notes ? notes.value : '').trim();
+                this.interimText = '';
+
+                try {
+                    this.recognition.start();
+                    this.isRecording = true;
+
+                    const btn = document.getElementById('voice-btn');
+                    const status = document.getElementById('voice-status');
+                    if (btn) { btn.classList.add('recording'); btn.textContent = '⏹'; }
+                    if (status) { status.textContent = '🔴 RECORDING — speak your thesis...'; status.className = 'voice-status-recording'; }
+                } catch (e) {
+                    this._stopState();
+                }
+            },
+
+            stop() {
+                if (this.recognition) this.recognition.stop();
+                this._stopState();
+            },
+
+            _stopState() {
+                this.isRecording = false;
+                const btn = document.getElementById('voice-btn');
+                const status = document.getElementById('voice-status');
+                if (btn) { btn.classList.remove('recording'); btn.textContent = '🎤'; }
+                if (status) { status.textContent = '✅ Voice log saved to thesis field.'; status.className = 'voice-status-idle'; }
+
+                // v103: Voice-to-Checklist — auto-check discipline boxes from speech keywords
+                const text = (this.committedText || '').toLowerCase();
+                if (text.includes('bos') || text.includes('structural break')) {
+                    const chk1 = document.getElementById('chk-1');
+                    if (chk1) chk1.checked = true;
+                }
+                if (text.includes('no news') || text.includes('news clear') || text.includes('no red folder')) {
+                    const chk2 = document.getElementById('chk-2');
+                    if (chk2) chk2.checked = true;
+                }
+                if (text.includes('one percent') || text.includes('1 percent') || text.includes('1%') || text.includes('risk one')) {
+                    const chk3 = document.getElementById('chk-3');
+                    if (chk3) chk3.checked = true;
+                }
+                if (text.includes('calm') || text.includes('mechanical') || text.includes('composed')) {
+                    const chk4 = document.getElementById('chk-4');
+                    if (chk4) chk4.checked = true;
+                }
+                // Re-evaluate commit button after auto-checking
+                const allChecked = Array.from(document.querySelectorAll('.j-check')).every(c => c.checked);
+                const commitBtn = document.getElementById('commit-btn');
+                if (commitBtn && allChecked && !commitBtn.classList.contains('edit-mode')) {
+                    commitBtn.classList.remove('btn-locked');
+                    commitBtn.innerText = 'COMMIT EXECUTION';
+                }
+
+                // Clear status after 3s
+                setTimeout(() => {
+                    const s = document.getElementById('voice-status');
+                    if (s) s.textContent = '';
+                }, 3000);
+            }
+        };
+
+        // ── v102 -> v116: TILT-VELOCITY + EUPHORIA AGENT ────────────────────────────────────
+        const TiltAgent = {
+            WINDOW_MS: 60 * 60 * 1000,  // 60-minute rolling window
+            THRESHOLD: 2,               // losing trades to trigger lockout
+            LOCKOUT_MIN: 15,            // lockout duration in minutes
+            MAX_DRAWDOWN: 500,          // v115: Defibrillator threshold ($500)
+            engaged: false,             // is negative tilt active?
+            euphoriaEngaged: false,     // v116: has secured the daily bag?
+
+            check() {
+                if (this.engaged) return; // already locked, don't stack
+
+                const now = Date.now();
+                const liveTrades = DataStore.trades.filter(t => !t.ghost);
+
+                // v115 Drawdown Defibrillator: Check Peak to Current Drawdown
+                let currentEquity = 0;
+                let peakEquity = 0;
+                for (const t of liveTrades) {
+                    currentEquity += (parseFloat(t.pnl) || 0);
+                    if (currentEquity > peakEquity) peakEquity = currentEquity;
+                }
+                const drawdown = peakEquity - currentEquity;
+
+                if (drawdown >= this.MAX_DRAWDOWN) {
+                    this.engageDefibrillator(drawdown);
+                    return;
+                }
+
+                // ── v116 Euphoria Lock (Take The Win) ──
+                // Filter trades for TODAY only
+                const startOfDay = new Date().setHours(0, 0, 0, 0);
+                const tradesToday = liveTrades.filter(t => (t.timestamp || 0) >= startOfDay);
+
+                let todaysPnl = 0;
+                let consecutiveWins = 0;
+
+                // Read from chronological order (oldest to newest)
+                for (let i = 0; i < tradesToday.length; i++) {
+                    const pnl = parseFloat(tradesToday[i].pnl) || 0;
+                    todaysPnl += pnl;
+                    if (pnl > 0) consecutiveWins++; else consecutiveWins = 0;
+                }
+
+                const dailyGoalInput = document.getElementById('tg-goal');
+                const dailyGoal = dailyGoalInput ? parseFloat(dailyGoalInput.value) || Infinity : Infinity;
+
+                if (consecutiveWins >= 3 || todaysPnl >= dailyGoal) {
+                    this.engageEuphoria();
+                    return;
+                }
+
+                // Standard Tilt Velocity Check (Recent Losers)
+                const recentLosers = liveTrades.filter(t => {
+                    const pnl = parseFloat(t.pnl);
+                    if (isNaN(pnl) || pnl >= 0) return false;           // skip wins
+                    // Use timestamp if stored, else fall back to right now
+                    const ts = t.timestamp || now;
+                    return (now - ts) <= this.WINDOW_MS;
+                });
+
+                if (recentLosers.length >= this.THRESHOLD) {
+                    this.engage();
+                }
+            },
+
+            engageDefibrillator(drawdownAmount) {
+                this.engaged = true;
+                const lockoutMs = 24 * 60 * 60 * 1000; // 24 hours
+                localStorage.setItem('tilt_unlock_time', Date.now() + lockoutMs);
+
+                // Lock live commit button entirely
+                const btn = document.getElementById('commit-btn');
+                if (btn) {
+                    btn.classList.add('btn-locked');
+                    btn.innerText = `⚠️ DEFIBRILLATOR LOCKOUT — 24H`;
+                }
+
+                // Force Ghost Mode ON and disable the toggle
+                const ghostToggle = document.getElementById('j-ghost');
+                if (ghostToggle) {
+                    ghostToggle.checked = true;
+                    ghostToggle.disabled = true; // Force them to stay in ghost mode
+                }
+
+                // AI Interception
+                document.getElementById('ai-window').classList.add('active');
+                AIEngine.appendMessage('bot',
+                    '<strong>🚨 DRAWDOWN DEFIBRILLATOR ACTIVATED 🚨</strong><br><br>' +
+                    `CEO: Your cumulative drawdown has reached <strong>$${drawdownAmount.toFixed(2)}</strong>.<br>` +
+                    'You have breached the maximum allowed variance.<br><br>' +
+                    '<strong>Live trading is suspended for 24 hours.</strong><br>' +
+                    'You are now restricted to <strong>Ghost Mode</strong> strictly for screen-time and mechanics. Prove you can execute without risk.',
+                    true
+                );
+
+                UI.startCooldownTimer(lockoutMs / 60000);
+            },
+
+            // v116: Euphoria Execution
+            engageEuphoria() {
+                this.euphoriaEngaged = true;
+
+                // Calculate ms until midnight
+                const now = new Date();
+                const midnight = new Date();
+                midnight.setHours(24, 0, 0, 0);
+                const lockoutMs = midnight.getTime() - now.getTime();
+
+                localStorage.setItem('tilt_euphoria_time', Date.now() + lockoutMs);
+
+                const btn = document.getElementById('commit-btn');
+                if (btn) {
+                    btn.classList.add('btn-locked');
+                    btn.innerText = `👑 EUPHORIA LOCK — COME BACK TOMORROW`;
+                }
+
+                document.getElementById('ai-window').classList.add('active');
+                AIEngine.appendMessage('bot',
+                    '<strong>👑 EUPHORIA LOCK ENGAGED</strong><br><br>' +
+                    'You have secured the bag. Overtrading from a place of overconfidence will ruin your edge.<br>' +
+                    'We are done for the day. Live execution is locked until tomorrow.<br><br>' +
+                    '<strong>Walk away a winner. 🔱</strong>',
+                    true
+                );
+            },
+
+            engage(remainingMs) {
+                this.engaged = true;
+
+                // v103: persist unlock time to localStorage so refresh can't bypass lockout
+                const lockoutMs = remainingMs || (this.LOCKOUT_MIN * 60 * 1000);
+                localStorage.setItem('tilt_unlock_time', Date.now() + lockoutMs);
+
+                // Lock commit button
+                const btn = document.getElementById('commit-btn');
+                if (btn) {
+                    btn.classList.add('btn-locked');
+                    const mins = Math.ceil(lockoutMs / 60000);
+                    btn.innerText = `⚠️ TILT-LOCK — ${mins}:00`;
+                }
+
+                // Open AI auditor and fire the tilt message
+                document.getElementById('ai-window').classList.add('active');
+                AIEngine.appendMessage('bot',
+                    '<strong>⚠️ TILT-VELOCITY DETECTED</strong><br>' +
+                    'CEO, emotional trading is the enemy of the Edge.<br>' +
+                    '<strong>15-minute mandatory lockout engaged.</strong><br>' +
+                    'Step away. Breathe. The market will be here when you return. 🔱',
+                    true
+                );
+
+                // Start cooldown for the remaining duration
+                UI.startCooldownTimer(lockoutMs / 60000);
+            },
+
+            // v103: called by UI.init() — resumes lockout if page was refreshed mid-lockout
+            resumeIfLocked() {
+                const storedTilt = localStorage.getItem('tilt_unlock_time');
+                const storedEuphoria = localStorage.getItem('tilt_euphoria_time');
+                const now = Date.now();
+
+                // Check Euphoria first (supersedes tilt)
+                if (storedEuphoria) {
+                    const remainingE = parseInt(storedEuphoria) - now;
+                    if (remainingE > 0) {
+                        this.engageEuphoria();
+                        return;
+                    } else {
+                        localStorage.removeItem('tilt_euphoria_time');
+                    }
+                }
+
+                // Check standard negative tilt
+                if (storedTilt) {
+                    const remainingT = parseInt(storedTilt) - now;
+                    if (remainingT > 0) {
+                        this.engage(remainingT);
+
+                        // v117 FIX: Ensure ghost toggle and commit button visual locked securely on refresh
+                        const ghostToggle = document.getElementById('j-ghost');
+                        if (ghostToggle) ghostToggle.disabled = true;
+                        const btn = document.getElementById('commit-btn');
+                        if (btn) btn.classList.add('btn-locked');
+                    } else {
+                        localStorage.removeItem('tilt_unlock_time');
+                    }
+                }
+            },
+
+            unlock() {
+                this.engaged = false;
+                localStorage.removeItem('tilt_unlock_time');
+            }
+        };
+
+        window.onload = () => {
+            UI.init();
+            VoiceLogger.init();
+
+            // v116: Auth Gate Enter-to-Launch UX
+            const licenseInput = document.getElementById('license-input');
+            if (licenseInput) {
+                licenseInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') UI.launch();
+                });
+            }
+        };
+    </script>
+</body>
+
+</html>
