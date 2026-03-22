@@ -287,7 +287,8 @@
             }
         }
 
-        gsap.from("h1, p, button", {
+        // Only animate the hero elements to prevent content clipping/hiding on scroll
+        gsap.from("main h1, main p, main button", {
             y: 30,
             opacity: 0,
             duration: 1,
