@@ -751,6 +751,7 @@
                   "style": "1",
                   "locale": "en",
                   "enable_publishing": false,
+                  "allow_symbol_change": true,
                   "backgroundColor": "rgba(3, 7, 18, 0)",
                   "gridColor": "rgba(16, 185, 129, 0.05)",
                   "hide_top_toolbar": false,
@@ -2539,7 +2540,9 @@
                     const origTime = DataStore.trades[idx].timeOfDay ?? new Date().getHours();
                     const mfe = document.getElementById('j-mfe').value || '0';
                     const mae = document.getElementById('j-mae').value || '0';
-                    DataStore.trades[idx] = { date: DataStore.trades[idx].date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay: origTime };
+                    // v115: preserve ghost mode on edit
+                    const ghost = DataStore.trades[idx].ghost || false;
+                    DataStore.trades[idx] = { date: DataStore.trades[idx].date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay: origTime, ghost: ghost };
                     DataStore.editingIndex = -1;
                     DataStore.recalcStats();
                     DataStore.save();
