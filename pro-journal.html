@@ -701,6 +701,14 @@
                         <p id="header-exp" class="text-[10px] font-mono font-black text-emerald-400 absolute bottom-0 left-0 right-0 text-center leading-none">$0.00</p>
                     </div>
                 </div>
+                <div class="glass-card px-2 md:px-4 py-2 text-center flex flex-col items-center justify-center border-rose-500/20">
+                    <p class="text-[7px] md:text-[8px] font-black text-rose-500 uppercase">Max Drawdown</p>
+                    <p id="header-max-dd" class="text-[12px] md:text-[14px] font-mono font-black text-rose-500 mt-2">$0.00</p>
+                </div>
+                <div class="glass-card px-2 md:px-4 py-2 text-center flex flex-col items-center justify-center border-emerald-500/20">
+                    <p class="text-[7px] md:text-[8px] font-black text-emerald-500 uppercase">Win Streak</p>
+                    <p id="header-win-streak" class="text-[12px] md:text-[14px] font-mono font-black text-emerald-500 mt-2">0</p>
+                </div>
             </div>
         </header>
 
@@ -1057,6 +1065,7 @@
                                     class="p-3 rounded-xl text-xs font-bold border-rose-500/20">
                             </div>
                             <div class="space-y-2">
+                                <input type="text" id="j-tags" placeholder="Tags (comma separated, e.g. news, breakout)" class="w-full p-3 rounded-xl text-xs font-bold mb-2">
                                 <div class="flex gap-2 relative">
                                     <input type="text" id="j-media" placeholder="Screenshot URL or Base64 Image" class="flex-grow p-3 rounded-xl text-xs">
                                     <label class="bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 hover:text-white transition cursor-pointer flex items-center justify-center whitespace-nowrap">
@@ -1166,15 +1175,24 @@
 
         <!-- Trade Ledger — Full CRUD -->
         <section class="glass-card p-6">
-            <div class="flex justify-between items-center mb-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
                 <div>
                     <h3 class="text-xs font-black uppercase tracking-widest text-indigo-400">Trade Ledger</h3>
                     <p class="text-[9px] text-gray-600 mt-1 font-bold uppercase tracking-widest">Edit ✏️ or Delete 🗑️
                         any entry. Changes save instantly.</p>
                 </div>
-                <span id="trade-count-badge"
-                    class="text-[9px] bg-indigo-600/30 border border-indigo-500/40 px-3 py-1 rounded-full font-black text-indigo-300">0
-                    Trades</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <input type="text" id="filter-tags" placeholder="Filter by Tags..." class="p-2 rounded-xl text-[10px] font-bold bg-[#050505] border border-white/10" oninput="UI.renderTradeHistory()">
+                    <select id="filter-asset" class="p-2 rounded-xl text-[10px] font-bold bg-[#050505] border border-white/10 uppercase" onchange="UI.renderTradeHistory()">
+                        <option value="">All Assets</option>
+                    </select>
+                    <select id="filter-strategy" class="p-2 rounded-xl text-[10px] font-bold bg-[#050505] border border-white/10 uppercase" onchange="UI.renderTradeHistory()">
+                        <option value="">All Strategies</option>
+                    </select>
+                    <span id="trade-count-badge"
+                        class="text-[9px] bg-indigo-600/30 border border-indigo-500/40 px-3 py-1 rounded-full font-black text-indigo-300">0
+                        Trades</span>
+                </div>
             </div>
             <div class="overflow-x-auto rounded-2xl border border-white/5">
                 <table id="trade-history-table">
@@ -1188,6 +1206,7 @@
                             <th>R:R</th>
                             <th>Eff %</th>
                             <th>Strategy</th>
+                            <th>Tags</th>
                             <th>Mindset</th>
                             <th>Notes</th>
                             <th class="text-center">Actions</th>
@@ -1405,7 +1424,7 @@
                     alert("No trades to export yet. Log at least one trade first.");
                     return;
                 }
-                const headers = ["date", "timeOfDay", "asset", "grade", "pnl", "rr", "strategy", "mindset", "notes", "screenshot"];
+                const headers = ["date", "timeOfDay", "asset", "grade", "pnl", "rr", "strategy", "tags", "mindset", "notes", "screenshot"];
                 const rows = this.trades.map(t =>
                     headers.map(h => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(',')
                 );
@@ -2237,12 +2256,34 @@
 
             updatePnLHeader() {
                 let net = 0, grossWin = 0, grossLoss = 0;
+                let peak = 0, maxDrawdown = 0;
+                let currentStreak = 0, maxWinStreak = 0;
+
                 const activeTrades = DataStore.trades.filter(t => !t.ghost);
-                activeTrades.forEach(t => {
+
+                // Sort by date/time ascending to calculate correct timeline for drawdowns and streaks
+                const timelineTrades = [...activeTrades].reverse();
+
+                timelineTrades.forEach(t => {
                     const p = parseFloat(t.pnl) || 0;
                     net += p;
-                    if (p > 0) grossWin += p;
-                    else grossLoss += Math.abs(p);
+                    if (p > 0) {
+                        grossWin += p;
+                        currentStreak++;
+                        maxWinStreak = Math.max(maxWinStreak, currentStreak);
+                    } else {
+                        grossLoss += Math.abs(p);
+                        currentStreak = 0;
+                    }
+
+                    if (net > peak) {
+                        peak = net;
+                    } else {
+                        const drawdown = peak - net;
+                        if (drawdown > maxDrawdown) {
+                            maxDrawdown = drawdown;
+                        }
+                    }
                 });
 
                 const el = document.getElementById('header-pnl');
@@ -2262,6 +2303,13 @@
                 this._updateGauge('pf-gauge', Math.min(pfRaw, 3) / 3 * 100);
                 // Assume max expectancy scale around $500 for the gauge visual
                 this._updateGauge('exp-gauge', Math.min(Math.max(exp, 0), 500) / 500 * 100);
+
+                // Update new stats
+                const maxDdEl = document.getElementById('header-max-dd');
+                if (maxDdEl) maxDdEl.innerText = `-$${maxDrawdown.toFixed(2)}`;
+
+                const winStreakEl = document.getElementById('header-win-streak');
+                if (winStreakEl) winStreakEl.innerText = `${currentStreak} (${maxWinStreak} Max)`;
             },
 
             _updateGauge(canvasId, percentValue) {
@@ -2305,25 +2353,48 @@
             renderTradeHistory() {
                 const tbody = document.getElementById('trade-history-body');
                 const badge = document.getElementById('trade-count-badge');
-                badge.innerText = `${DataStore.trades.length} Trade${DataStore.trades.length !== 1 ? 's' : ''}`;
 
-                if (DataStore.trades.length === 0) {
-                    tbody.innerHTML = '<tr id="no-trades-row"><td colspan="10" class="text-center text-gray-600 py-8 text-[10px] font-bold uppercase tracking-widest">No trades in the ledger. Commit your first execution to begin.</td></tr>';
+                // Get filter values
+                const tagFilter = document.getElementById('filter-tags')?.value.toLowerCase().trim() || '';
+                const assetFilter = document.getElementById('filter-asset')?.value || '';
+                const strategyFilter = document.getElementById('filter-strategy')?.value || '';
+
+                // Populate dropdowns with unique values if they are empty
+                const assetSelect = document.getElementById('filter-asset');
+                const strategySelect = document.getElementById('filter-strategy');
+                if (assetSelect && assetSelect.options.length <= 1 && DataStore.trades.length > 0) {
+                    const assets = [...new Set(DataStore.trades.map(t => t.asset).filter(Boolean))].sort();
+                    assets.forEach(a => assetSelect.add(new Option(a, a)));
+                }
+                if (strategySelect && strategySelect.options.length <= 1 && DataStore.trades.length > 0) {
+                    const strategies = [...new Set(DataStore.trades.map(t => t.strategy).filter(Boolean))].sort();
+                    strategies.forEach(s => strategySelect.add(new Option(s, s)));
+                }
+
+                // Apply filters
+                const filteredTrades = DataStore.trades.map((t, realIdx) => ({ t, realIdx })).filter(({ t }) => {
+                    const matchesTag = !tagFilter || (t.tags && t.tags.toLowerCase().includes(tagFilter));
+                    const matchesAsset = !assetFilter || t.asset === assetFilter;
+                    const matchesStrategy = !strategyFilter || t.strategy === strategyFilter;
+                    return matchesTag && matchesAsset && matchesStrategy;
+                });
+
+                badge.innerText = `${filteredTrades.length} Trade${filteredTrades.length !== 1 ? 's' : ''}`;
+
+                if (filteredTrades.length === 0) {
+                    tbody.innerHTML = '<tr id="no-trades-row"><td colspan="12" class="text-center text-gray-600 py-8 text-[10px] font-bold uppercase tracking-widest">No trades found matching filters.</td></tr>';
                     return;
                 }
 
                 // Display newest first; track real array index for edit/delete
                 const total = DataStore.trades.length;
-                tbody.innerHTML = DataStore.trades.map((t, realIdx) => {
-                    const displayIdx = total - realIdx; // reversed display number
-                    const reversedIdx = total - 1 - realIdx; // used for mapping reversed display to array
-                    return { t, realIdx };
-                }).reverse().map(({ t, realIdx }) => {
+                tbody.innerHTML = filteredTrades.reverse().map(({ t, realIdx }) => {
                     const pnl = parseFloat(t.pnl) || 0;
                     const pnlCls = pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
                     const pnlStr = (pnl >= 0 ? '+$' : '-$') + Math.abs(pnl).toFixed(2);
                     const gradeColor = { A: 'text-emerald-400', B: 'text-indigo-400', F: 'text-rose-500' }[t.grade] || '';
                     const safeNotes = String(t.notes || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').substring(0, 80);
+                    const safeTags = String(t.tags || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').substring(0, 40);
                     const isEditing = (DataStore.editingIndex === realIdx);
                     const ghostClass = t.ghost ? 'ghost-row shadow-[0_0_15px_rgba(168,85,247,0.15)] border-l-2 border-l-purple-500' : '';
                     return `<tr class="${isEditing ? 'editing-row' : ''} ${ghostClass}" id="ledger-row-${realIdx}">
@@ -2337,6 +2408,7 @@
                         ${t.pnl > 0 && t.mfe > 0 ? (Math.min(100, (t.pnl / t.mfe) * 100).toFixed(0) + '%') : '--'}
                     </td>
                     <td>${t.strategy || '--'}</td>
+                    <td class="text-gray-400 text-[10px]">${safeTags || '--'}</td>
                     <td>${t.mindset || '--'}</td>
                     <td class="text-gray-500 max-w-[160px] truncate" title="${safeNotes}">${safeNotes || '--'}</td>
                     <td class="text-center whitespace-nowrap">
@@ -2398,6 +2470,7 @@
                 document.getElementById('j-rr').value = t.rr || '';
                 document.getElementById('j-mfe').value = t.mfe || '';
                 document.getElementById('j-mae').value = t.mae || '';
+                document.getElementById('j-tags').value = t.tags || '';
                 document.getElementById('j-media').value = t.screenshot || '';
                 if (t.screenshot && t.screenshot.startsWith('data:image/')) {
                     document.getElementById('j-media-preview').src = t.screenshot;
@@ -2513,6 +2586,7 @@
                 const rr = document.getElementById('j-rr').value || '0';
                 const strategy = document.getElementById('j-temp').options[document.getElementById('j-temp').selectedIndex].text;
                 const mindset = document.getElementById('j-psych').options[document.getElementById('j-psych').selectedIndex].text;
+                const tags = document.getElementById('j-tags').value.trim();
                 const notes = document.getElementById('j-notes').value.trim();
                 const screenshot = document.getElementById('j-media').value.trim();
 
@@ -2526,7 +2600,7 @@
                     const origTime = DataStore.trades[idx].timeOfDay ?? new Date().getHours();
                     const mfe = document.getElementById('j-mfe').value || '0';
                     const mae = document.getElementById('j-mae').value || '0';
-                    DataStore.trades[idx] = { date: DataStore.trades[idx].date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay: origTime };
+                    DataStore.trades[idx] = { date: DataStore.trades[idx].date, asset, grade, pnl, rr, mfe, mae, strategy, tags, mindset, notes, screenshot, discipline, timeOfDay: origTime };
                     DataStore.editingIndex = -1;
                     DataStore.recalcStats();
                     DataStore.save();
@@ -2542,7 +2616,7 @@
                     const ghost = document.getElementById('j-ghost').checked;
                     const mfe = document.getElementById('j-mfe').value || '0';
                     const mae = document.getElementById('j-mae').value || '0';
-                    DataStore.recordTrade({ date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay, ghost });
+                    DataStore.recordTrade({ date, asset, grade, pnl, rr, mfe, mae, strategy, tags, mindset, notes, screenshot, discipline, timeOfDay, ghost });
 
                 }
 
