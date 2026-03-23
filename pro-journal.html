@@ -1516,6 +1516,16 @@
         const UI = {
             newsTooltipOpen: false,
 
+            escapeHTML(str) {
+                if (!str) return '';
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            },
+
             getTier() {
                 const key = localStorage.getItem('me_license_v120') || "";
                 if (key.startsWith('SOV-LIF-') || key.startsWith('SOV-INST-')) return 'Lifetime';
@@ -2345,16 +2355,16 @@
                     const ghostClass = t.ghost ? 'ghost-row shadow-[0_0_15px_rgba(168,85,247,0.15)] border-l-2 border-l-purple-500' : '';
                     return `<tr class="${isEditing ? 'editing-row' : ''} ${ghostClass}" id="ledger-row-${realIdx}">
                     <td class="text-gray-600 font-mono flex items-center gap-2">${realIdx + 1}${t.ghost ? '<span class="text-[8px] uppercase tracking-widest text-purple-400 font-black bg-purple-500/10 px-1 rounded">GHOST</span>' : ''}</td>
-                    <td class="whitespace-nowrap">${t.date || '--'}</td>
-                    <td class="font-black uppercase">${t.asset || '--'}</td>
-                    <td class="${gradeColor} font-black">${t.grade || '--'}</td>
+                    <td class="whitespace-nowrap">${UI.escapeHTML(t.date || '--')}</td>
+                    <td class="font-black uppercase">${UI.escapeHTML(t.asset || '--')}</td>
+                    <td class="${gradeColor} font-black">${UI.escapeHTML(t.grade || '--')}</td>
                     <td class="${pnlCls}">${pnlStr}</td>
-                    <td>${t.rr || '0'}</td>
+                    <td>${UI.escapeHTML(t.rr || '0')}</td>
                     <td class="font-mono text-[9px] ${t.pnl > 0 ? 'text-emerald-400' : 'text-gray-500'}">
                         ${t.pnl > 0 && t.mfe > 0 ? (Math.min(100, (t.pnl / t.mfe) * 100).toFixed(0) + '%') : '--'}
                     </td>
-                    <td>${t.strategy || '--'}</td>
-                    <td>${t.mindset || '--'}</td>
+                    <td>${UI.escapeHTML(t.strategy || '--')}</td>
+                    <td>${UI.escapeHTML(t.mindset || '--')}</td>
                     <td class="text-gray-500 max-w-[160px] truncate" title="${safeNotes}">${safeNotes || '--'}</td>
                     <td class="text-center whitespace-nowrap">
                         <button class="ledger-btn btn-edit" onclick="UI.editTrade(${realIdx})" title="Edit trade">✏️</button>
@@ -2373,10 +2383,10 @@
                         const pnlStr = (pnl >= 0 ? '+$' : '-$') + Math.abs(pnl).toFixed(2);
                         return `
                         <li class="flex justify-between items-center p-3 rounded-xl border ${pnlCls} backdrop-blur-sm">
-                            <span class="font-black uppercase tracking-widest text-[10px]">${t.asset || '--'}</span>
+                            <span class="font-black uppercase tracking-widest text-[10px]">${UI.escapeHTML(t.asset || '--')}</span>
                             <div class="flex flex-col items-end">
                                 <span class="font-mono font-black text-[11px]">${pnlStr}</span>
-                                <span class="text-[8px] font-bold opacity-80 uppercase">${t.rr ? t.rr + ' R' : ''}</span>
+                                <span class="text-[8px] font-bold opacity-80 uppercase">${UI.escapeHTML(t.rr ? t.rr + ' R' : '')}</span>
                             </div>
                         </li>`;
                     }).join('');
@@ -2497,8 +2507,8 @@
                 list.innerHTML = DataStore.playbooks.map(p => `
                     <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl flex-grow min-w-[200px] flex justify-between items-start gap-3">
                         <div>
-                            <p class="text-[10px] font-black text-amber-400 uppercase">${p.name}</p>
-                            <p class="text-[9px] text-amber-100/70 mt-1">Requires: ${p.keywords}</p>
+                            <p class="text-[10px] font-black text-amber-400 uppercase">${UI.escapeHTML(p.name)}</p>
+                            <p class="text-[9px] text-amber-100/70 mt-1">Requires: ${UI.escapeHTML(p.keywords)}</p>
                         </div>
                         <button onclick="UI.deleteCustomPlaybook('${p.id}')" class="text-rose-500 hover:text-white pb-1 px-1 transition" title="Delete Strategy">✕</button>
                     </div>
@@ -2512,7 +2522,7 @@
                     <option value="icc">ICC Standard</option>
                     <option value="sweep">Liquidity Sweep</option>
                 `;
-                const customOpts = DataStore.playbooks.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+                const customOpts = DataStore.playbooks.map(p => `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`).join('');
                 sel.innerHTML = staticOpts + customOpts;
             },
 
