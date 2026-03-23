@@ -1253,8 +1253,20 @@
             cal: null,         // FullCalendar instance reference
             editingIndex: -1,  // -1 = new trade; >= 0 = editing existing index
 
+            // v121: Performance Caching
+            _activeTradesCache: null,
+            get activeTrades() {
+                if (!this._activeTradesCache) {
+                    this._activeTradesCache = this.trades.filter(t => !t.ghost);
+                }
+                return this._activeTradesCache;
+            },
+            invalidateCache() {
+                this._activeTradesCache = null;
+            },
+
             calculateStreak() {
-                const liveTrades = this.trades.filter(t => !t.ghost && t.date);
+                const liveTrades = this.activeTrades.filter(t => t.date);
                 if (liveTrades.length === 0) return 0;
 
                 const dates = [...new Set(liveTrades.map(t => t.date))].sort().reverse();
@@ -1306,7 +1318,10 @@
                 const savedMem = localStorage.getItem('me_aimemory_v116');
                 const savedProp = localStorage.getItem('me_prop_v120');
                 if (savedStats) this.stats = JSON.parse(savedStats);
-                if (savedTrades) this.trades = JSON.parse(savedTrades);
+                if (savedTrades) {
+                    this.trades = JSON.parse(savedTrades);
+                    this.invalidateCache();
+                }
                 if (savedPb) this.playbooks = JSON.parse(savedPb);
                 if (savedMem) this.aiMemory = JSON.parse(savedMem);
                 if (savedProp) {
@@ -1334,6 +1349,7 @@
 
             // Recalculate stats from scratch from the trades array
             recalcStats() {
+                this.invalidateCache();
                 this.stats = { A: 0, B: 0, F: 0, total: 0 };
                 this.trades.forEach(t => {
                     if (t.ghost) return; // v115: ignore ghost trades for live win rate
@@ -1354,6 +1370,7 @@
                 tradeObj.mfe = tradeObj.mfe || 0;
                 tradeObj.mae = tradeObj.mae || 0;
                 this.trades.push(tradeObj);
+                this.invalidateCache();
                 this.save();
                 // v102: Check tilt-velocity after every new trade insert
                 TiltAgent.check();
@@ -1366,6 +1383,7 @@
 
                 // Remove trade and rebuild stats cleanly
                 this.trades.splice(index, 1);
+                this.invalidateCache();
                 this.recalcStats();
                 this.save();
 
@@ -1389,6 +1407,7 @@
             nukeHistory() {
                 if (prompt("Type OK to confirm deletion of ALL local trade history and AI memory. This cannot be undone.") !== "OK") return;
                 this.trades = [];
+                this.invalidateCache();
                 this.stats = { A: 0, B: 0, F: 0, total: 0 };
                 this.aiMemory = [];
                 this.editingIndex = -1;
@@ -1458,6 +1477,7 @@
                         }
 
                         this.trades = imported;
+                        this.invalidateCache();
                         // Recalculate stats from imported trades
                         this.stats = { A: 0, B: 0, F: 0, total: 0 };
                         imported.forEach(t => {
@@ -1797,7 +1817,7 @@
                 const canvas = document.getElementById('equity-curve-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.trades;
+                const trades = DataStore.activeTrades;
                 const totalEl = document.getElementById('equity-total');
 
                 if (!trades.length) {
@@ -1812,7 +1832,6 @@
                 // Reverse to timeline order (oldest first)
                 const timelineTrades = [...trades].reverse();
                 timelineTrades.forEach((t, i) => {
-                    if (t.ghost) return; // v115 exclude ghost
                     cumulative += parseFloat(t.pnl) || 0;
                     labels.push(t.date || `T${i + 1}`);
                     data.push(parseFloat(cumulative.toFixed(2)));
@@ -1884,8 +1903,7 @@
 
                 // Group trades by date and sum PnL (Live trades only)
                 const dailyPnl = {};
-                DataStore.trades.forEach(t => {
-                    if (t.ghost) return; // v115 exclude ghost
+                DataStore.activeTrades.forEach(t => {
                     const date = t.date;
                     const pnl = parseFloat(t.pnl);
                     if (!date || isNaN(pnl)) return;
@@ -1913,7 +1931,7 @@
                 const canvas = document.getElementById('tod-chart-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.trades;
+                const trades = DataStore.activeTrades;
                 const badgeEl = document.getElementById('tod-best-hour');
 
                 if (!trades.length) {
@@ -1925,7 +1943,6 @@
                 // Group traded P&L by hour bucket (0-23) (Live trades only)
                 const hourMap = {};
                 trades.forEach(t => {
-                    if (t.ghost) return; // v115 exclude ghost
                     const h = parseInt(t.timeOfDay);
                     if (isNaN(h)) return;
                     hourMap[h] = (hourMap[h] || 0) + (parseFloat(t.pnl) || 0);
@@ -2010,7 +2027,7 @@
                 const canvas = document.getElementById('dow-chart-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.trades;
+                const trades = DataStore.activeTrades;
                 const badgeEl = document.getElementById('dow-best-day');
 
                 if (!trades.length) {
@@ -2024,7 +2041,7 @@
                 const names = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri' };
 
                 trades.forEach(t => {
-                    if (t.ghost || !t.date) return;
+                    if (!t.date) return;
                     const d = new Date(t.date);
                     // getUTCDay to prevent local timezone shift bugs with YYYY-MM-DD input
                     const day = d.getUTCDay();
@@ -2107,7 +2124,7 @@
                 const canvas = document.getElementById('opp-cost-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.trades.filter(t => !t.ghost && (parseFloat(t.pnl) > 0)); // Only analyze winning trades for Opp Cost
+                const trades = DataStore.activeTrades.filter(t => (parseFloat(t.pnl) > 0)); // Only analyze winning trades for Opp Cost
                 const badgeEl = document.getElementById('opp-cost-total');
 
                 if (!trades.length) {
@@ -2237,7 +2254,7 @@
 
             updatePnLHeader() {
                 let net = 0, grossWin = 0, grossLoss = 0;
-                const activeTrades = DataStore.trades.filter(t => !t.ghost);
+                const activeTrades = DataStore.activeTrades;
                 activeTrades.forEach(t => {
                     const p = parseFloat(t.pnl) || 0;
                     net += p;
@@ -2949,7 +2966,7 @@
                 
                 const sevenDaysAgo = new Date();
                 sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-                const weekTrades = DataStore.trades.filter(t => !t.ghost && new Date(t.date) >= sevenDaysAgo);
+                const weekTrades = DataStore.activeTrades.filter(t => new Date(t.date) >= sevenDaysAgo);
                 
                 if (weekTrades.length === 0) {
                     this.appendMessage('bot', 'No live executions found in the last 7 days to analyze. Start journaling to generate your weekly institutional debrief.', true);
@@ -3038,7 +3055,7 @@
             }
 
             const todayStr = new Date().toISOString().split('T')[0];
-            const todaysTrades = DataStore.trades.filter(t => !t.ghost && t.date === todayStr);
+            const todaysTrades = DataStore.activeTrades.filter(t => t.date === todayStr);
 
             if (todaysTrades.length === 0) {
                 alert("No live executions logged today to recap.");
@@ -3253,7 +3270,7 @@
                 if (this.engaged) return; // already locked, don't stack
 
                 const now = Date.now();
-                const liveTrades = DataStore.trades.filter(t => !t.ghost);
+                const liveTrades = DataStore.activeTrades;
 
                 // v115 Drawdown Defibrillator: Check Peak to Current Drawdown
                 let currentEquity = 0;
