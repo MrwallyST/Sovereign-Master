@@ -2422,9 +2422,8 @@
 
                 // Populate form fields
                 const assetEl = document.getElementById('j-asset');
-                const matchingOption = Array.from(assetEl.options).find(o => o.value === t.asset);
-                if (matchingOption) {
-                    assetEl.value = t.asset;
+                assetEl.value = t.asset;
+                if (assetEl.selectedIndex > -1 && assetEl.value === t.asset) {
                     document.getElementById('j-manual').classList.add('hidden');
                 } else {
                     assetEl.value = 'OTHER';
