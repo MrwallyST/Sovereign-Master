@@ -2522,7 +2522,7 @@
                     <option value="icc">ICC Standard</option>
                     <option value="sweep">Liquidity Sweep</option>
                 `;
-                const customOpts = DataStore.playbooks.map(p => `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`).join('');
+                const customOpts = DataStore.playbooks.reduce((html, p) => html + `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`, '');
                 sel.innerHTML = staticOpts + customOpts;
             },
 
