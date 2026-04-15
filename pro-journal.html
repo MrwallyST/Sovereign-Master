@@ -3073,8 +3073,12 @@
                 return;
             }
 
-            const netPnl = todaysTrades.reduce((sum, t) => sum + (parseFloat(t.pnl) || 0), 0);
-            const winCount = todaysTrades.filter(t => (parseFloat(t.pnl) || 0) > 0).length;
+            const { netPnl, winCount } = todaysTrades.reduce((acc, t) => {
+                const pnl = parseFloat(t.pnl) || 0;
+                acc.netPnl += pnl;
+                if (pnl > 0) acc.winCount++;
+                return acc;
+            }, { netPnl: 0, winCount: 0 });
             const totalCount = todaysTrades.length;
 
             const sysPrompt = "You are Auditor Pro, a ruthless, top-tier trading coach. I have finished trading for the day. Give me a 2-paragraph audio script summarizing my performance. Do not use asterisks, markdown, or special characters. Be direct, harsh if I lost money, but constructive. End with a one-sentence rule to remember for tomorrow. Max 100 words.";
