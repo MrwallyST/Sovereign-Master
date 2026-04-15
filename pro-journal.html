@@ -2770,8 +2770,25 @@
                     // Strictly safe — user input never goes through innerHTML
                     bubble.textContent = content;
                 } else {
-                    // Bot messages may carry approved HTML (bold tags only after sanitisation)
-                    bubble.innerHTML = content;
+                    if (isHtml) {
+                        // V117 FIX: Only explicitly flagged hardcoded messages use innerHTML
+                        bubble.innerHTML = content;
+                    } else {
+                        // V117 FIX: Gemini responses are rendered via textContent / textNodes to eliminate XSS risk.
+                        const parts = String(content).split(/(\*\*[\s\S]*?\*\*|\n)/g);
+                        parts.forEach(part => {
+                            if (!part) return;
+                            if (part === '\n') {
+                                bubble.appendChild(document.createElement('br'));
+                            } else if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
+                                const strong = document.createElement('strong');
+                                strong.textContent = part.slice(2, -2);
+                                bubble.appendChild(strong);
+                            } else {
+                                bubble.appendChild(document.createTextNode(part));
+                            }
+                        });
+                    }
                 }
 
                 b.appendChild(bubble);
@@ -2867,17 +2884,9 @@
                     const botReply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
                     this.chatHistory.push({ role: "model", parts: [{ text: botReply }] });
 
-                    // Sanitise: only allow <strong> and <br> tags from Gemini response
-                    const sanitised = botReply
-                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                        .replace(/&/g, '&amp;')
-                        .replace(/</g, '&lt;')
-                        .replace(/>/g, '&gt;')
-                        .replace(/&lt;strong&gt;/g, '<strong>')
-                        .replace(/&lt;\/strong&gt;/g, '</strong>')
-                        .replace(/\n/g, '<br>');
-
-                    this.appendMessage("bot", sanitised, true);
+                    // Pass the raw botReply to appendMessage, but flag isHtml = false
+                    // so appendMessage uses textNodes to safely construct the DOM.
+                    this.appendMessage("bot", botReply, false);
 
                     const replyLower = botReply.toLowerCase();
 
@@ -2910,7 +2919,7 @@
 
                 } catch (error) {
                     this.appendMessage("bot",
-                        `<strong>Connection Error:</strong> ${error.message}<br><br>` +
+                        `<strong>Connection Error:</strong> ${UI.escapeHTML(error.message)}<br><br>` +
                         `<small>If this is your first time: open the M.E. Auditor Pro window, click a quick prompt, and enter your API key when asked. Get a free key at <strong>aistudio.google.com/api-keys</strong></small>`,
                         true
                     );
