@@ -1,5 +1,3 @@
-import re
-
 with open('pro-journal.html', 'r') as f:
     content = f.read()
 
@@ -117,7 +115,6 @@ ui_replacement = '''            init() {
 
 if ui_target in content:
     content = content.replace(ui_target, ui_replacement)
-
 
 with open('pro-journal.html', 'w') as f:
     f.write(content)
