@@ -2496,12 +2496,6 @@
                     return;
                 }
 
-                        </div>
-                    `).join('');
-                }
-
-                this._cachedPlaybooksStr = currentPlaybooksStr;
-                list.innerHTML = this._cachedPlaybooksHtml;
             },
             syncPlaybookDropdown() {
                 const sel = document.getElementById('j-temp');
@@ -2824,7 +2818,7 @@
 
                 // v116/v117: Dynamic Memory Injection + AI Interrogation Protocol
                 if (DataStore.aiMemory && DataStore.aiMemory.length > 0) {
-                    const recentMems = DataStore.aiMemory.slice(-3).map(m => `(${m.date}) ${m.summary}`).join(' | ');
+                    const recentMems = DataStore.aiMemory.slice(-3).reduce((acc, m, i) => acc + (i > 0 ? ' | ' : '') + `(${m.date}) ${m.summary}`, '');
                     systemText += ` WARNING: This user has a history of these specific mistakes: [${recentMems}]. If the user's current setup resembles their past mistakes, DO NOT audit the trade yet. Instead, ask them a direct, challenging question about why they are taking this trade despite their history. End your response with [INTERROGATION].`;
                 }
 
