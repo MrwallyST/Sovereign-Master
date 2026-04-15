@@ -1968,7 +1968,7 @@
                 const data = hours.map(h => parseFloat(hourMap[h].toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = Math.max(...data.map(Math.abs));
+                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     // Green for positive, Red for negative, with variable opacity
@@ -2064,7 +2064,7 @@
                 const data = Object.keys(names).map(k => parseFloat(dayMap[k].toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = Math.max(...data.map(Math.abs));
+                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     return v >= 0 
