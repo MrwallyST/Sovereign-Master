@@ -1,6 +1,7 @@
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
-module.exports = async (req, res) => {
+
+module.exports = async (req, res, injectedStripe) => {
+    const activeStripe = injectedStripe || stripe;
     const { session_id } = req.query;
 
     if (!session_id) {
@@ -8,7 +9,7 @@ module.exports = async (req, res) => {
     }
 
     try {
-        const session = await stripe.checkout.sessions.retrieve(session_id, {
+        const session = await activeStripe.checkout.sessions.retrieve(session_id, {
             expand: ['line_items']
         });
 
