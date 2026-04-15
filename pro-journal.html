@@ -1255,14 +1255,22 @@
 
             // v121: Performance Caching
             _activeTradesCache: null,
+            _liveWinningTradesCache: null,
             get activeTrades() {
                 if (!this._activeTradesCache) {
                     this._activeTradesCache = this.trades.filter(t => !t.ghost);
                 }
                 return this._activeTradesCache;
             },
+            get liveWinningTrades() {
+                if (!this._liveWinningTradesCache) {
+                    this._liveWinningTradesCache = this.activeTrades.filter(t => (parseFloat(t.pnl) > 0));
+                }
+                return this._liveWinningTradesCache;
+            },
             invalidateCache() {
                 this._activeTradesCache = null;
+                this._liveWinningTradesCache = null;
             },
 
             calculateStreak() {
@@ -2134,7 +2142,7 @@
                 const canvas = document.getElementById('opp-cost-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.activeTrades.filter(t => (parseFloat(t.pnl) > 0)); // Only analyze winning trades for Opp Cost
+                const trades = DataStore.liveWinningTrades; // Only analyze winning trades for Opp Cost
                 const badgeEl = document.getElementById('opp-cost-total');
 
                 if (!trades.length) {
