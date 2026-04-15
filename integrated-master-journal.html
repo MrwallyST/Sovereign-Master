@@ -150,6 +150,16 @@
         // Core Journaling
         let trades = JSON.parse(localStorage.getItem('master_trades_v1')) || [];
         const form = document.getElementById('tradeForm');
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
         
         function updateUI() {
             const ledger = document.getElementById('ledger');
@@ -167,7 +177,7 @@
                         <span class="text-[10px] font-black uppercase text-zinc-500">${new Date(t.date).toLocaleDateString()}</span>
                         <span class="text-xs font-black ${t.pnl >= 0 ? 'text-emerald-400' : 'text-rose-500'}">${t.pnl >= 0 ? '+' : ''}$${t.pnl}</span>
                     </div>
-                    <p class="text-[10px] text-zinc-400 line-clamp-2 italic">${t.notes}</p>
+                    <p class="text-[10px] text-zinc-400 line-clamp-2 italic">${escapeHTML(t.notes)}</p>
                 </div>
             `).join('');
 
