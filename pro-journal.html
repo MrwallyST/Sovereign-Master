@@ -1255,6 +1255,7 @@
 
             // v121: Performance Caching
             _activeTradesCache: null,
+            _streakCache: null,
             get activeTrades() {
                 if (!this._activeTradesCache) {
                     this._activeTradesCache = this.trades.filter(t => !t.ghost);
@@ -1263,14 +1264,25 @@
             },
             invalidateCache() {
                 this._activeTradesCache = null;
+                this._streakCache = null;
             },
 
             calculateStreak() {
+                if (this._streakCache !== null) {
+                    return this._streakCache;
+                }
+
                 const liveTrades = this.activeTrades.filter(t => t.date);
-                if (liveTrades.length === 0) return 0;
+                if (liveTrades.length === 0) {
+                    this._streakCache = 0;
+                    return 0;
+                }
 
                 const dates = [...new Set(liveTrades.map(t => t.date))].sort().reverse();
-                if (dates.length === 0) return 0;
+                if (dates.length === 0) {
+                    this._streakCache = 0;
+                    return 0;
+                }
 
                 let streak = 0;
                 const today = new Date();
@@ -1285,6 +1297,7 @@
                 const dayDiff = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
 
                 if (dayDiff > 1) {
+                    this._streakCache = 0;
                     return 0; // Streak broken
                 }
 
@@ -1308,6 +1321,7 @@
                     }
                 }
 
+                this._streakCache = streak;
                 return streak;
             },
 
