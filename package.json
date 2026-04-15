@@ -2,6 +2,9 @@
   "name": "sovereign-prop",
   "version": "1.0.0",
   "main": "index.js",
+  "scripts": {
+    "test": "jest"
+  },
   "dependencies": {
     "playwright": "^1.58.2",
     "stripe": "^13.0.0"
