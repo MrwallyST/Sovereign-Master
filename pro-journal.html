@@ -1255,16 +1255,12 @@
 
             // v121: Performance Caching
             _activeTradesCache: null,
-
             _liveWinningTradesCache: null,
             get activeTrades() {
-                return this._activeTradesCache || [];
-            },
-            get liveTrades() {
-                return this._liveTradesCache || [];
-            },
-            get liveWinningTrades() {
-                return this._liveWinningTradesCache || [];
+                if (!this._activeTradesCache) {
+                    this._activeTradesCache = this.trades.filter(t => !t.ghost);
+                }
+                return this._activeTradesCache;
             },
             get liveWinningTrades() {
                 if (!this._liveWinningTradesCache) {
@@ -1274,12 +1270,11 @@
             },
             invalidateCache() {
                 this._activeTradesCache = null;
-
                 this._liveWinningTradesCache = null;
             },
 
             calculateStreak() {
-                const liveTrades = this.liveTrades;
+                const liveTrades = this.activeTrades.filter(t => t.date);
                 if (liveTrades.length === 0) return 0;
 
                 const dates = [...new Set(liveTrades.map(t => t.date))].sort().reverse();
@@ -1333,7 +1328,7 @@
                 if (savedStats) this.stats = JSON.parse(savedStats);
                 if (savedTrades) {
                     this.trades = JSON.parse(savedTrades);
-                    this.recalcStats();
+                    this.invalidateCache();
                 }
                 if (savedPb) this.playbooks = JSON.parse(savedPb);
                 if (savedMem) this.aiMemory = JSON.parse(savedMem);
@@ -1364,35 +1359,26 @@
             recalcStats() {
                 this.invalidateCache();
                 this.stats = { A: 0, B: 0, F: 0, total: 0 };
-                const active = [], live = [], winning = [];
-
                 this.trades.forEach(t => {
-                    if (t.ghost) return; // v115: ignore ghost trades for stats/live logic
-
-                    active.push(t);
-                    if (t.date) live.push(t);
-                    if (parseFloat(t.pnl) > 0) winning.push(t);
-
+                    if (t.ghost) return; // v115: ignore ghost trades for live win rate
                     const g = (t.grade || '').toUpperCase();
                     if (g === 'A' || g === 'B' || g === 'F') {
                         this.stats[g]++;
                         this.stats.total++;
                     }
                 });
-
-                this._activeTradesCache = active;
-                this._liveTradesCache = live;
-                this._liveWinningTradesCache = winning;
             },
 
             recordTrade(tradeObj) {
+                this.stats[tradeObj.grade]++;
+                this.stats.total++;
                 // v102: stamp with current unix time for TiltAgent 60-min window
                 tradeObj.timestamp = Date.now();
                 // v120: defaults for mfe/mae if missing
                 tradeObj.mfe = tradeObj.mfe || 0;
                 tradeObj.mae = tradeObj.mae || 0;
                 this.trades.push(tradeObj);
-                this.recalcStats();
+                this.invalidateCache();
                 this.save();
                 // v102: Check tilt-velocity after every new trade insert
                 TiltAgent.check();
@@ -1405,6 +1391,7 @@
 
                 // Remove trade and rebuild stats cleanly
                 this.trades.splice(index, 1);
+                this.invalidateCache();
                 this.recalcStats();
                 this.save();
 
@@ -1498,7 +1485,16 @@
                         }
 
                         this.trades = imported;
-                        this.recalcStats();
+                        this.invalidateCache();
+                        // Recalculate stats from imported trades
+                        this.stats = { A: 0, B: 0, F: 0, total: 0 };
+                        imported.forEach(t => {
+                            const g = (t.grade || '').toUpperCase();
+                            if (g === 'A' || g === 'B' || g === 'F') {
+                                this.stats[g]++;
+                                this.stats.total++;
+                            }
+                        });
                         this.save();
 
                         UI.updateGradeBars();
@@ -1980,7 +1976,7 @@
                 const data = hours.map(h => parseFloat(hourMap[h].toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+                const maxVal = Math.max(...data.map(Math.abs));
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     // Green for positive, Red for negative, with variable opacity
@@ -2076,7 +2072,7 @@
                 const data = Object.keys(names).map(k => parseFloat(dayMap[k].toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+                const maxVal = Math.max(...data.map(Math.abs));
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     return v >= 0 
@@ -2146,7 +2142,7 @@
                 const canvas = document.getElementById('opp-cost-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-
+                const trades = DataStore.liveWinningTrades; // Only analyze winning trades for Opp Cost
                 const badgeEl = document.getElementById('opp-cost-total');
 
                 if (!trades.length) {
