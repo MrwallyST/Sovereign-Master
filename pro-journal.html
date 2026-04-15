@@ -2544,7 +2544,12 @@
                 const screenshot = document.getElementById('j-media').value.trim();
 
                 // v102: capture discipline checklist state alongside trade
-                const discipline = Array.from(document.querySelectorAll('.j-check')).map(c => c.checked);
+                const checkNodes = document.getElementsByClassName('j-check');
+                const len = checkNodes.length;
+                const discipline = new Array(len);
+                for (let i = 0; i < len; i++) {
+                    discipline[i] = checkNodes[i].checked;
+                }
 
                 if (DataStore.editingIndex >= 0) {
                     // ── UPDATE existing trade ──
