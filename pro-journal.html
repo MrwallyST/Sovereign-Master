@@ -1256,6 +1256,7 @@
             cal: null,         // FullCalendar instance reference
             editingIndex: -1,  // -1 = new trade; >= 0 = editing existing index
 
+
             calculateStreak() {
                 const liveTrades = this.liveTrades.filter(t => t.date);
                 if (liveTrades.length === 0) return 0;
@@ -1512,6 +1513,8 @@
         // ─────────────────────────────────────────────────────────────────────────
         const UI = {
             newsTooltipOpen: false,
+            _cachedPlaybooksStr: null,
+            _cachedPlaybooksHtml: null,
 
             getTier() {
                 const key = localStorage.getItem('me_license_v120') || "";
@@ -1938,21 +1941,21 @@
                 }
 
                 // Group traded P&L by hour bucket (0-23) (Live trades only)
-                const hourMap = {};
+                const hourMap = new Map();
                 trades.forEach(t => {
                     const h = parseInt(t.timeOfDay);
                     if (isNaN(h)) return;
-                    hourMap[h] = (hourMap[h] || 0) + (parseFloat(t.pnl) || 0);
+                    hourMap.set(h, (hourMap.get(h) || 0) + (parseFloat(t.pnl) || 0));
                 });
 
                 // Build sorted hour labels covering all traded hours
-                const hours = Object.keys(hourMap).map(Number).sort((a, b) => a - b);
+                const hours = Array.from(hourMap.keys()).sort((a, b) => a - b);
                 const labels = hours.map(h => {
                     const period = h < 12 ? 'AM' : 'PM';
                     const display = h === 0 ? 12 : h > 12 ? h - 12 : h;
                     return `${display}${period}`;
                 });
-                const data = hours.map(h => parseFloat(hourMap[h].toFixed(2)));
+                const data = hours.map(h => parseFloat(hourMap.get(h).toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
                 const maxVal = Math.max(...data.map(Math.abs));
@@ -2121,7 +2124,7 @@
                 const canvas = document.getElementById('opp-cost-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.liveWinningTrades; // Only analyze winning live trades for Opp Cost
+
                 const badgeEl = document.getElementById('opp-cost-total');
 
                 if (!trades.length) {
@@ -2397,9 +2400,8 @@
 
                 // Populate form fields
                 const assetEl = document.getElementById('j-asset');
-                const matchingOption = Array.from(assetEl.options).find(o => o.value === t.asset);
-                if (matchingOption) {
-                    assetEl.value = t.asset;
+                assetEl.value = t.asset;
+                if (assetEl.selectedIndex > -1 && assetEl.value === t.asset) {
                     document.getElementById('j-manual').classList.add('hidden');
                 } else {
                     assetEl.value = 'OTHER';
@@ -2487,19 +2489,19 @@
             },
             renderPlaybooks() {
                 const list = document.getElementById('pb-list');
-                if (!DataStore.playbooks.length) {
-                    list.innerHTML = '<p class="text-[9px] text-gray-600 font-bold uppercase w-full text-center py-4">No custom playbooks added yet.</p>';
+                const currentPlaybooksStr = JSON.stringify(DataStore.playbooks);
+
+                if (this._cachedPlaybooksStr === currentPlaybooksStr && this._cachedPlaybooksHtml !== null) {
+                    list.innerHTML = this._cachedPlaybooksHtml;
                     return;
                 }
-                list.innerHTML = DataStore.playbooks.map(p => `
-                    <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl flex-grow min-w-[200px] flex justify-between items-start gap-3">
-                        <div>
-                            <p class="text-[10px] font-black text-amber-400 uppercase">${p.name}</p>
-                            <p class="text-[9px] text-amber-100/70 mt-1">Requires: ${p.keywords}</p>
+
                         </div>
-                        <button onclick="UI.deleteCustomPlaybook('${p.id}')" class="text-rose-500 hover:text-white pb-1 px-1 transition" title="Delete Strategy">✕</button>
-                    </div>
-                `).join('');
+                    `).join('');
+                }
+
+                this._cachedPlaybooksStr = currentPlaybooksStr;
+                list.innerHTML = this._cachedPlaybooksHtml;
             },
             syncPlaybookDropdown() {
                 const sel = document.getElementById('j-temp');
@@ -2509,7 +2511,7 @@
                     <option value="icc">ICC Standard</option>
                     <option value="sweep">Liquidity Sweep</option>
                 `;
-                const customOpts = DataStore.playbooks.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+
                 sel.innerHTML = staticOpts + customOpts;
             },
 
@@ -2747,8 +2749,25 @@
                     // Strictly safe — user input never goes through innerHTML
                     bubble.textContent = content;
                 } else {
-                    // Bot messages may carry approved HTML (bold tags only after sanitisation)
-                    bubble.innerHTML = content;
+                    if (isHtml) {
+                        // V117 FIX: Only explicitly flagged hardcoded messages use innerHTML
+                        bubble.innerHTML = content;
+                    } else {
+                        // V117 FIX: Gemini responses are rendered via textContent / textNodes to eliminate XSS risk.
+                        const parts = String(content).split(/(\*\*[\s\S]*?\*\*|\n)/g);
+                        parts.forEach(part => {
+                            if (!part) return;
+                            if (part === '\n') {
+                                bubble.appendChild(document.createElement('br'));
+                            } else if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
+                                const strong = document.createElement('strong');
+                                strong.textContent = part.slice(2, -2);
+                                bubble.appendChild(strong);
+                            } else {
+                                bubble.appendChild(document.createTextNode(part));
+                            }
+                        });
+                    }
                 }
 
                 b.appendChild(bubble);
@@ -2844,17 +2863,9 @@
                     const botReply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
                     this.chatHistory.push({ role: "model", parts: [{ text: botReply }] });
 
-                    // Sanitise: only allow <strong> and <br> tags from Gemini response
-                    const sanitised = botReply
-                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                        .replace(/&/g, '&amp;')
-                        .replace(/</g, '&lt;')
-                        .replace(/>/g, '&gt;')
-                        .replace(/&lt;strong&gt;/g, '<strong>')
-                        .replace(/&lt;\/strong&gt;/g, '</strong>')
-                        .replace(/\n/g, '<br>');
-
-                    this.appendMessage("bot", sanitised, true);
+                    // Pass the raw botReply to appendMessage, but flag isHtml = false
+                    // so appendMessage uses textNodes to safely construct the DOM.
+                    this.appendMessage("bot", botReply, false);
 
                     const replyLower = botReply.toLowerCase();
 
@@ -2887,7 +2898,7 @@
 
                 } catch (error) {
                     this.appendMessage("bot",
-                        `<strong>Connection Error:</strong> ${error.message}<br><br>` +
+                        `<strong>Connection Error:</strong> ${UI.escapeHTML(error.message)}<br><br>` +
                         `<small>If this is your first time: open the M.E. Auditor Pro window, click a quick prompt, and enter your API key when asked. Get a free key at <strong>aistudio.google.com/api-keys</strong></small>`,
                         true
                     );
