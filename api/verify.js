@@ -1,6 +1,4 @@
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-const fs = require('fs');
-const path = require('path');
 
 module.exports = async (req, res) => {
     const { session_id } = req.query;
