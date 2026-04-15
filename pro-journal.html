@@ -1515,6 +1515,8 @@
         // ─────────────────────────────────────────────────────────────────────────
         const UI = {
             newsTooltipOpen: false,
+            _cachedPlaybooksStr: null,
+            _cachedPlaybooksHtml: null,
 
             escapeHTML(str) {
                 if (!str) return '';
@@ -2500,19 +2502,29 @@
             },
             renderPlaybooks() {
                 const list = document.getElementById('pb-list');
-                if (!DataStore.playbooks.length) {
-                    list.innerHTML = '<p class="text-[9px] text-gray-600 font-bold uppercase w-full text-center py-4">No custom playbooks added yet.</p>';
+                const currentPlaybooksStr = JSON.stringify(DataStore.playbooks);
+
+                if (this._cachedPlaybooksStr === currentPlaybooksStr && this._cachedPlaybooksHtml !== null) {
+                    list.innerHTML = this._cachedPlaybooksHtml;
                     return;
                 }
-                list.innerHTML = DataStore.playbooks.map(p => `
-                    <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl flex-grow min-w-[200px] flex justify-between items-start gap-3">
-                        <div>
-                            <p class="text-[10px] font-black text-amber-400 uppercase">${UI.escapeHTML(p.name)}</p>
-                            <p class="text-[9px] text-amber-100/70 mt-1">Requires: ${UI.escapeHTML(p.keywords)}</p>
+
+                if (!DataStore.playbooks.length) {
+                    this._cachedPlaybooksHtml = '<p class="text-[9px] text-gray-600 font-bold uppercase w-full text-center py-4">No custom playbooks added yet.</p>';
+                } else {
+                    this._cachedPlaybooksHtml = DataStore.playbooks.map(p => `
+                        <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl flex-grow min-w-[200px] flex justify-between items-start gap-3">
+                            <div>
+                                <p class="text-[10px] font-black text-amber-400 uppercase">${UI.escapeHTML(p.name)}</p>
+                                <p class="text-[9px] text-amber-100/70 mt-1">Requires: ${UI.escapeHTML(p.keywords)}</p>
+                            </div>
+                            <button onclick="UI.deleteCustomPlaybook('${p.id}')" class="text-rose-500 hover:text-white pb-1 px-1 transition" title="Delete Strategy">✕</button>
                         </div>
-                        <button onclick="UI.deleteCustomPlaybook('${p.id}')" class="text-rose-500 hover:text-white pb-1 px-1 transition" title="Delete Strategy">✕</button>
-                    </div>
-                `).join('');
+                    `).join('');
+                }
+
+                this._cachedPlaybooksStr = currentPlaybooksStr;
+                list.innerHTML = this._cachedPlaybooksHtml;
             },
             syncPlaybookDropdown() {
                 const sel = document.getElementById('j-temp');
