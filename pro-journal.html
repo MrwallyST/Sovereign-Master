@@ -751,6 +751,7 @@
                   "style": "1",
                   "locale": "en",
                   "enable_publishing": false,
+                  "allow_symbol_change": true,
                   "backgroundColor": "rgba(3, 7, 18, 0)",
                   "gridColor": "rgba(16, 185, 129, 0.05)",
                   "hide_top_toolbar": false,
@@ -1248,38 +1249,16 @@
         const DataStore = {
             stats: { A: 0, B: 0, F: 0, total: 0 },
             trades: [],        // Full trade records
+            liveTrades: [],    // Cached array of non-ghost trades
+            liveWinningTrades: [], // Cached array of winning non-ghost trades
             playbooks: [],     // v115: Custom AI Playbooks
             aiMemory: [],      // v116: Adaptive AI Memory
             cal: null,         // FullCalendar instance reference
             editingIndex: -1,  // -1 = new trade; >= 0 = editing existing index
 
-            // v121: Performance Caching
-            _activeTradesCache: null,
-
-            _liveWinningTradesCache: null,
-            get activeTrades() {
-                return this._activeTradesCache || [];
-            },
-            get liveTrades() {
-                return this._liveTradesCache || [];
-            },
-            get liveWinningTrades() {
-                return this._liveWinningTradesCache || [];
-            },
-            get liveWinningTrades() {
-                if (!this._liveWinningTradesCache) {
-                    this._liveWinningTradesCache = this.activeTrades.filter(t => (parseFloat(t.pnl) > 0));
-                }
-                return this._liveWinningTradesCache;
-            },
-            invalidateCache() {
-                this._activeTradesCache = null;
-
-                this._liveWinningTradesCache = null;
-            },
 
             calculateStreak() {
-                const liveTrades = this.liveTrades;
+                const liveTrades = this.liveTrades.filter(t => t.date);
                 if (liveTrades.length === 0) return 0;
 
                 const dates = [...new Set(liveTrades.map(t => t.date))].sort().reverse();
@@ -1362,27 +1341,22 @@
 
             // Recalculate stats from scratch from the trades array
             recalcStats() {
-                this.invalidateCache();
                 this.stats = { A: 0, B: 0, F: 0, total: 0 };
-                const active = [], live = [], winning = [];
+                this.liveTrades = [];
+                this.liveWinningTrades = [];
 
                 this.trades.forEach(t => {
-                    if (t.ghost) return; // v115: ignore ghost trades for stats/live logic
-
-                    active.push(t);
-                    if (t.date) live.push(t);
-                    if (parseFloat(t.pnl) > 0) winning.push(t);
-
+                    if (t.ghost) return; // v115: ignore ghost trades for live win rate
+                    this.liveTrades.push(t);
+                    if (parseFloat(t.pnl) > 0) {
+                        this.liveWinningTrades.push(t);
+                    }
                     const g = (t.grade || '').toUpperCase();
                     if (g === 'A' || g === 'B' || g === 'F') {
                         this.stats[g]++;
                         this.stats.total++;
                     }
                 });
-
-                this._activeTradesCache = active;
-                this._liveTradesCache = live;
-                this._liveWinningTradesCache = winning;
             },
 
             recordTrade(tradeObj) {
@@ -1391,8 +1365,18 @@
                 // v120: defaults for mfe/mae if missing
                 tradeObj.mfe = tradeObj.mfe || 0;
                 tradeObj.mae = tradeObj.mae || 0;
+
                 this.trades.push(tradeObj);
-                this.recalcStats();
+
+                if (!tradeObj.ghost) {
+                    this.stats[tradeObj.grade]++;
+                    this.stats.total++;
+                    this.liveTrades.push(tradeObj);
+                    if (parseFloat(tradeObj.pnl) > 0) {
+                        this.liveWinningTrades.push(tradeObj);
+                    }
+                }
+
                 this.save();
                 // v102: Check tilt-velocity after every new trade insert
                 TiltAgent.check();
@@ -1428,7 +1412,8 @@
             nukeHistory() {
                 if (prompt("Type OK to confirm deletion of ALL local trade history and AI memory. This cannot be undone.") !== "OK") return;
                 this.trades = [];
-                this.invalidateCache();
+                this.liveTrades = [];
+                this.liveWinningTrades = [];
                 this.stats = { A: 0, B: 0, F: 0, total: 0 };
                 this.aiMemory = [];
                 this.editingIndex = -1;
@@ -1498,6 +1483,7 @@
                         }
 
                         this.trades = imported;
+                        // Recalculate stats and cached arrays from imported trades
                         this.recalcStats();
                         this.save();
 
@@ -1529,16 +1515,6 @@
             newsTooltipOpen: false,
             _cachedPlaybooksStr: null,
             _cachedPlaybooksHtml: null,
-
-            escapeHTML(str) {
-                if (!str) return '';
-                return String(str)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            },
 
             getTier() {
                 const key = localStorage.getItem('me_license_v120') || "";
@@ -1841,7 +1817,7 @@
                 const canvas = document.getElementById('equity-curve-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.activeTrades;
+                const trades = DataStore.liveTrades;
                 const totalEl = document.getElementById('equity-total');
 
                 if (!trades.length) {
@@ -1927,7 +1903,7 @@
 
                 // Group trades by date and sum PnL (Live trades only)
                 const dailyPnl = {};
-                DataStore.activeTrades.forEach(t => {
+                DataStore.liveTrades.forEach(t => {
                     const date = t.date;
                     const pnl = parseFloat(t.pnl);
                     if (!date || isNaN(pnl)) return;
@@ -1955,7 +1931,7 @@
                 const canvas = document.getElementById('tod-chart-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.activeTrades;
+                const trades = DataStore.liveTrades;
                 const badgeEl = document.getElementById('tod-best-hour');
 
                 if (!trades.length) {
@@ -1982,7 +1958,7 @@
                 const data = hours.map(h => parseFloat(hourMap.get(h).toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+                const maxVal = Math.max(...data.map(Math.abs));
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     // Green for positive, Red for negative, with variable opacity
@@ -2051,7 +2027,7 @@
                 const canvas = document.getElementById('dow-chart-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.activeTrades;
+                const trades = DataStore.liveTrades;
                 const badgeEl = document.getElementById('dow-best-day');
 
                 if (!trades.length) {
@@ -2078,7 +2054,7 @@
                 const data = Object.keys(names).map(k => parseFloat(dayMap[k].toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+                const maxVal = Math.max(...data.map(Math.abs));
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     return v >= 0 
@@ -2278,7 +2254,7 @@
 
             updatePnLHeader() {
                 let net = 0, grossWin = 0, grossLoss = 0;
-                const activeTrades = DataStore.activeTrades;
+                const activeTrades = DataStore.liveTrades;
                 activeTrades.forEach(t => {
                     const p = parseFloat(t.pnl) || 0;
                     net += p;
@@ -2369,16 +2345,16 @@
                     const ghostClass = t.ghost ? 'ghost-row shadow-[0_0_15px_rgba(168,85,247,0.15)] border-l-2 border-l-purple-500' : '';
                     return `<tr class="${isEditing ? 'editing-row' : ''} ${ghostClass}" id="ledger-row-${realIdx}">
                     <td class="text-gray-600 font-mono flex items-center gap-2">${realIdx + 1}${t.ghost ? '<span class="text-[8px] uppercase tracking-widest text-purple-400 font-black bg-purple-500/10 px-1 rounded">GHOST</span>' : ''}</td>
-                    <td class="whitespace-nowrap">${UI.escapeHTML(t.date || '--')}</td>
-                    <td class="font-black uppercase">${UI.escapeHTML(t.asset || '--')}</td>
-                    <td class="${gradeColor} font-black">${UI.escapeHTML(t.grade || '--')}</td>
+                    <td class="whitespace-nowrap">${t.date || '--'}</td>
+                    <td class="font-black uppercase">${t.asset || '--'}</td>
+                    <td class="${gradeColor} font-black">${t.grade || '--'}</td>
                     <td class="${pnlCls}">${pnlStr}</td>
-                    <td>${UI.escapeHTML(t.rr || '0')}</td>
+                    <td>${t.rr || '0'}</td>
                     <td class="font-mono text-[9px] ${t.pnl > 0 ? 'text-emerald-400' : 'text-gray-500'}">
                         ${t.pnl > 0 && t.mfe > 0 ? (Math.min(100, (t.pnl / t.mfe) * 100).toFixed(0) + '%') : '--'}
                     </td>
-                    <td>${UI.escapeHTML(t.strategy || '--')}</td>
-                    <td>${UI.escapeHTML(t.mindset || '--')}</td>
+                    <td>${t.strategy || '--'}</td>
+                    <td>${t.mindset || '--'}</td>
                     <td class="text-gray-500 max-w-[160px] truncate" title="${safeNotes}">${safeNotes || '--'}</td>
                     <td class="text-center whitespace-nowrap">
                         <button class="ledger-btn btn-edit" onclick="UI.editTrade(${realIdx})" title="Edit trade">✏️</button>
@@ -2397,10 +2373,10 @@
                         const pnlStr = (pnl >= 0 ? '+$' : '-$') + Math.abs(pnl).toFixed(2);
                         return `
                         <li class="flex justify-between items-center p-3 rounded-xl border ${pnlCls} backdrop-blur-sm">
-                            <span class="font-black uppercase tracking-widest text-[10px]">${UI.escapeHTML(t.asset || '--')}</span>
+                            <span class="font-black uppercase tracking-widest text-[10px]">${t.asset || '--'}</span>
                             <div class="flex flex-col items-end">
                                 <span class="font-mono font-black text-[11px]">${pnlStr}</span>
-                                <span class="text-[8px] font-bold opacity-80 uppercase">${UI.escapeHTML(t.rr ? t.rr + ' R' : '')}</span>
+                                <span class="text-[8px] font-bold opacity-80 uppercase">${t.rr ? t.rr + ' R' : ''}</span>
                             </div>
                         </li>`;
                     }).join('');
@@ -2520,16 +2496,6 @@
                     return;
                 }
 
-                if (!DataStore.playbooks.length) {
-                    this._cachedPlaybooksHtml = '<p class="text-[9px] text-gray-600 font-bold uppercase w-full text-center py-4">No custom playbooks added yet.</p>';
-                } else {
-                    this._cachedPlaybooksHtml = DataStore.playbooks.map(p => `
-                        <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl flex-grow min-w-[200px] flex justify-between items-start gap-3">
-                            <div>
-                                <p class="text-[10px] font-black text-amber-400 uppercase">${UI.escapeHTML(p.name)}</p>
-                                <p class="text-[9px] text-amber-100/70 mt-1">Requires: ${UI.escapeHTML(p.keywords)}</p>
-                            </div>
-                            <button onclick="UI.deleteCustomPlaybook('${p.id}')" class="text-rose-500 hover:text-white pb-1 px-1 transition" title="Delete Strategy">✕</button>
                         </div>
                     `).join('');
                 }
@@ -2545,7 +2511,7 @@
                     <option value="icc">ICC Standard</option>
                     <option value="sweep">Liquidity Sweep</option>
                 `;
-                const customOpts = DataStore.playbooks.reduce((html, p) => html + `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`, '');
+
                 sel.innerHTML = staticOpts + customOpts;
             },
 
@@ -2576,7 +2542,9 @@
                     const origTime = DataStore.trades[idx].timeOfDay ?? new Date().getHours();
                     const mfe = document.getElementById('j-mfe').value || '0';
                     const mae = document.getElementById('j-mae').value || '0';
-                    DataStore.trades[idx] = { date: DataStore.trades[idx].date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay: origTime };
+                    // v115: preserve ghost mode on edit
+                    const ghost = DataStore.trades[idx].ghost || false;
+                    DataStore.trades[idx] = { date: DataStore.trades[idx].date, asset, grade, pnl, rr, mfe, mae, strategy, mindset, notes, screenshot, discipline, timeOfDay: origTime, ghost: ghost };
                     DataStore.editingIndex = -1;
                     DataStore.recalcStats();
                     DataStore.save();
@@ -3008,7 +2976,7 @@
                 
                 const sevenDaysAgo = new Date();
                 sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-                const weekTrades = DataStore.activeTrades.filter(t => new Date(t.date) >= sevenDaysAgo);
+                const weekTrades = DataStore.liveTrades.filter(t => new Date(t.date) >= sevenDaysAgo);
                 
                 if (weekTrades.length === 0) {
                     this.appendMessage('bot', 'No live executions found in the last 7 days to analyze. Start journaling to generate your weekly institutional debrief.', true);
@@ -3097,7 +3065,7 @@
             }
 
             const todayStr = new Date().toISOString().split('T')[0];
-            const todaysTrades = DataStore.activeTrades.filter(t => t.date === todayStr);
+            const todaysTrades = DataStore.liveTrades.filter(t => t.date === todayStr);
 
             if (todaysTrades.length === 0) {
                 alert("No live executions logged today to recap.");
@@ -3312,7 +3280,7 @@
                 if (this.engaged) return; // already locked, don't stack
 
                 const now = Date.now();
-                const liveTrades = DataStore.activeTrades;
+                const liveTrades = DataStore.liveTrades;
 
                 // v115 Drawdown Defibrillator: Check Peak to Current Drawdown
                 let currentEquity = 0;
