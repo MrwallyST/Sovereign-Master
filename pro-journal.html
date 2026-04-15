@@ -1255,18 +1255,31 @@
 
             // v121: Performance Caching
             _activeTradesCache: null,
+
+            _liveWinningTradesCache: null,
             get activeTrades() {
-                if (!this._activeTradesCache) {
-                    this._activeTradesCache = this.trades.filter(t => !t.ghost);
+                return this._activeTradesCache || [];
+            },
+            get liveTrades() {
+                return this._liveTradesCache || [];
+            },
+            get liveWinningTrades() {
+                return this._liveWinningTradesCache || [];
+            },
+            get liveWinningTrades() {
+                if (!this._liveWinningTradesCache) {
+                    this._liveWinningTradesCache = this.activeTrades.filter(t => (parseFloat(t.pnl) > 0));
                 }
-                return this._activeTradesCache;
+                return this._liveWinningTradesCache;
             },
             invalidateCache() {
                 this._activeTradesCache = null;
+
+                this._liveWinningTradesCache = null;
             },
 
             calculateStreak() {
-                const liveTrades = this.activeTrades.filter(t => t.date);
+                const liveTrades = this.liveTrades;
                 if (liveTrades.length === 0) return 0;
 
                 const dates = [...new Set(liveTrades.map(t => t.date))].sort().reverse();
@@ -1320,7 +1333,7 @@
                 if (savedStats) this.stats = JSON.parse(savedStats);
                 if (savedTrades) {
                     this.trades = JSON.parse(savedTrades);
-                    this.invalidateCache();
+                    this.recalcStats();
                 }
                 if (savedPb) this.playbooks = JSON.parse(savedPb);
                 if (savedMem) this.aiMemory = JSON.parse(savedMem);
@@ -1351,26 +1364,35 @@
             recalcStats() {
                 this.invalidateCache();
                 this.stats = { A: 0, B: 0, F: 0, total: 0 };
+                const active = [], live = [], winning = [];
+
                 this.trades.forEach(t => {
-                    if (t.ghost) return; // v115: ignore ghost trades for live win rate
+                    if (t.ghost) return; // v115: ignore ghost trades for stats/live logic
+
+                    active.push(t);
+                    if (t.date) live.push(t);
+                    if (parseFloat(t.pnl) > 0) winning.push(t);
+
                     const g = (t.grade || '').toUpperCase();
                     if (g === 'A' || g === 'B' || g === 'F') {
                         this.stats[g]++;
                         this.stats.total++;
                     }
                 });
+
+                this._activeTradesCache = active;
+                this._liveTradesCache = live;
+                this._liveWinningTradesCache = winning;
             },
 
             recordTrade(tradeObj) {
-                this.stats[tradeObj.grade]++;
-                this.stats.total++;
                 // v102: stamp with current unix time for TiltAgent 60-min window
                 tradeObj.timestamp = Date.now();
                 // v120: defaults for mfe/mae if missing
                 tradeObj.mfe = tradeObj.mfe || 0;
                 tradeObj.mae = tradeObj.mae || 0;
                 this.trades.push(tradeObj);
-                this.invalidateCache();
+                this.recalcStats();
                 this.save();
                 // v102: Check tilt-velocity after every new trade insert
                 TiltAgent.check();
@@ -1383,7 +1405,6 @@
 
                 // Remove trade and rebuild stats cleanly
                 this.trades.splice(index, 1);
-                this.invalidateCache();
                 this.recalcStats();
                 this.save();
 
@@ -1477,16 +1498,7 @@
                         }
 
                         this.trades = imported;
-                        this.invalidateCache();
-                        // Recalculate stats from imported trades
-                        this.stats = { A: 0, B: 0, F: 0, total: 0 };
-                        imported.forEach(t => {
-                            const g = (t.grade || '').toUpperCase();
-                            if (g === 'A' || g === 'B' || g === 'F') {
-                                this.stats[g]++;
-                                this.stats.total++;
-                            }
-                        });
+                        this.recalcStats();
                         this.save();
 
                         UI.updateGradeBars();
@@ -1968,7 +1980,7 @@
                 const data = hours.map(h => parseFloat(hourMap.get(h).toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = Math.max(...data.map(Math.abs));
+                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     // Green for positive, Red for negative, with variable opacity
@@ -2064,7 +2076,7 @@
                 const data = Object.keys(names).map(k => parseFloat(dayMap[k].toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
-                const maxVal = Math.max(...data.map(Math.abs));
+                const maxVal = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
                 const colors = data.map(v => {
                     const intensity = maxVal === 0 ? 0 : (Math.abs(v) / maxVal);
                     return v >= 0 
@@ -2134,7 +2146,7 @@
                 const canvas = document.getElementById('opp-cost-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.activeTrades.filter(t => (parseFloat(t.pnl) > 0)); // Only analyze winning trades for Opp Cost
+
                 const badgeEl = document.getElementById('opp-cost-total');
 
                 if (!trades.length) {
@@ -2410,9 +2422,8 @@
 
                 // Populate form fields
                 const assetEl = document.getElementById('j-asset');
-                const matchingOption = Array.from(assetEl.options).find(o => o.value === t.asset);
-                if (matchingOption) {
-                    assetEl.value = t.asset;
+                assetEl.value = t.asset;
+                if (assetEl.selectedIndex > -1 && assetEl.value === t.asset) {
                     document.getElementById('j-manual').classList.add('hidden');
                 } else {
                     assetEl.value = 'OTHER';
@@ -2522,7 +2533,7 @@
                     <option value="icc">ICC Standard</option>
                     <option value="sweep">Liquidity Sweep</option>
                 `;
-                const customOpts = DataStore.playbooks.map(p => `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`).join('');
+                const customOpts = DataStore.playbooks.reduce((html, p) => html + `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`, '');
                 sel.innerHTML = staticOpts + customOpts;
             },
 
@@ -2758,8 +2769,25 @@
                     // Strictly safe — user input never goes through innerHTML
                     bubble.textContent = content;
                 } else {
-                    // Bot messages may carry approved HTML (bold tags only after sanitisation)
-                    bubble.innerHTML = content;
+                    if (isHtml) {
+                        // V117 FIX: Only explicitly flagged hardcoded messages use innerHTML
+                        bubble.innerHTML = content;
+                    } else {
+                        // V117 FIX: Gemini responses are rendered via textContent / textNodes to eliminate XSS risk.
+                        const parts = String(content).split(/(\*\*[\s\S]*?\*\*|\n)/g);
+                        parts.forEach(part => {
+                            if (!part) return;
+                            if (part === '\n') {
+                                bubble.appendChild(document.createElement('br'));
+                            } else if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
+                                const strong = document.createElement('strong');
+                                strong.textContent = part.slice(2, -2);
+                                bubble.appendChild(strong);
+                            } else {
+                                bubble.appendChild(document.createTextNode(part));
+                            }
+                        });
+                    }
                 }
 
                 b.appendChild(bubble);
@@ -2855,17 +2883,9 @@
                     const botReply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
                     this.chatHistory.push({ role: "model", parts: [{ text: botReply }] });
 
-                    // Sanitise: only allow <strong> and <br> tags from Gemini response
-                    const sanitised = botReply
-                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                        .replace(/&/g, '&amp;')
-                        .replace(/</g, '&lt;')
-                        .replace(/>/g, '&gt;')
-                        .replace(/&lt;strong&gt;/g, '<strong>')
-                        .replace(/&lt;\/strong&gt;/g, '</strong>')
-                        .replace(/\n/g, '<br>');
-
-                    this.appendMessage("bot", sanitised, true);
+                    // Pass the raw botReply to appendMessage, but flag isHtml = false
+                    // so appendMessage uses textNodes to safely construct the DOM.
+                    this.appendMessage("bot", botReply, false);
 
                     const replyLower = botReply.toLowerCase();
 
@@ -2898,7 +2918,7 @@
 
                 } catch (error) {
                     this.appendMessage("bot",
-                        `<strong>Connection Error:</strong> ${error.message}<br><br>` +
+                        `<strong>Connection Error:</strong> ${UI.escapeHTML(error.message)}<br><br>` +
                         `<small>If this is your first time: open the M.E. Auditor Pro window, click a quick prompt, and enter your API key when asked. Get a free key at <strong>aistudio.google.com/api-keys</strong></small>`,
                         true
                     );
