@@ -1255,7 +1255,7 @@
 
             // v121: Performance Caching
             _activeTradesCache: null,
-            _liveTradesCache: null,
+
             _liveWinningTradesCache: null,
             get activeTrades() {
                 return this._activeTradesCache || [];
@@ -1266,9 +1266,15 @@
             get liveWinningTrades() {
                 return this._liveWinningTradesCache || [];
             },
+            get liveWinningTrades() {
+                if (!this._liveWinningTradesCache) {
+                    this._liveWinningTradesCache = this.activeTrades.filter(t => (parseFloat(t.pnl) > 0));
+                }
+                return this._liveWinningTradesCache;
+            },
             invalidateCache() {
                 this._activeTradesCache = null;
-                this._liveTradesCache = null;
+
                 this._liveWinningTradesCache = null;
             },
 
@@ -2140,7 +2146,7 @@
                 const canvas = document.getElementById('opp-cost-canvas');
                 if (!canvas || typeof Chart === 'undefined') return;
 
-                const trades = DataStore.liveWinningTrades; // v121: cached live winners
+
                 const badgeEl = document.getElementById('opp-cost-total');
 
                 if (!trades.length) {
