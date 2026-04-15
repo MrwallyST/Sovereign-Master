@@ -1,5 +1,3 @@
-import re
-
 with open('pro-journal.html', 'r') as f:
     content = f.read()
 
