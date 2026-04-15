@@ -2666,7 +2666,7 @@
                     return;
                 }
                 resultEl.className = 'conn-wait';
-                resultEl.textContent = '⏳ Testing connection...';
+                resultEl.textContent = '⏳ Testing connection to Gemini API...';
 
                 // Use stable models to prevent 404 errors on newer or restricted API keys
                 const models = ['gemini-2.5-flash', 'gemini-1.5-pro', 'gemini-1.5-flash'];
@@ -2674,28 +2674,50 @@
                 let successModel = null;
 
                 try {
-                    for (let i = 0; i < models.length; i++) {
-                        resultEl.textContent = `⏳ Trying ${models[i]}...`;
-                        lastRes = await fetch(
-                            `https://generativelanguage.googleapis.com/v1beta/models/${models[i]}:generateContent?key=${keyInput}`,
-                            {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }] })
+                    try {
+                        const successRes = await Promise.any(models.map(async (model) => {
+                            const res = await fetch(
+                                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyInput}`,
+                                {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ping' }] }] })
+                                }
+                            );
+                            if (res.ok) {
+                                res.model = model;
+                                return res;
                             }
-                        );
-                        if (lastRes.ok) { successModel = models[i]; break; }
-                        if (lastRes.status !== 429 || i === models.length - 1) break;
-                        resultEl.textContent = `⚠️ ${models[i]} needs billing — trying ${models[i + 1]}...`;
+                            const err = new Error('Model test failed');
+                            err.res = res;
+                            err.model = model;
+                            throw err;
+                        }));
+                        lastRes = successRes;
+                        successModel = successRes.model;
+                    } catch (e) {
+                        if (e instanceof AggregateError) {
+                            // Extract the last non-429 error, or just the last error if all are 429
+                            const errors = e.errors;
+                            lastRes = errors[errors.length - 1].res;
+                            for (let i = 0; i < errors.length; i++) {
+                                if (errors[i].res && errors[i].res.status !== 429) {
+                                    lastRes = errors[i].res;
+                                    break;
+                                }
+                            }
+                        } else {
+                            throw e;
+                        }
                     }
 
-                    if (lastRes.ok) {
+                    if (lastRes && lastRes.ok) {
                         // Auto-save the key since it works
                         this.apiKey = keyInput;
                         localStorage.setItem('me_gemini_key', keyInput);
                         resultEl.className = 'conn-ok';
                         resultEl.textContent = `✅ Connected via ${successModel}! Key saved automatically.`;
-                    } else {
+                    } else if (lastRes) {
                         const err = await lastRes.json().catch(() => ({}));
                         resultEl.className = 'conn-err';
                         if (lastRes.status === 429) {
@@ -2706,6 +2728,8 @@
                         } else {
                             resultEl.textContent = `❌ ${lastRes.status}: ${err.error?.message || 'Invalid key'}`;
                         }
+                    } else {
+                        throw new Error('Network error or fetch failed');
                     }
                 } catch (e) {
                     resultEl.className = 'conn-err';
@@ -3056,23 +3080,40 @@
             try {
                 const models = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-1.5-flash-8b'];
                 let response = null;
-                for (let i = 0; i < models.length; i++) {
-                    response = await fetch(
-                        `https://generativelanguage.googleapis.com/v1beta/models/${models[i]}:generateContent?key=${AIEngine.apiKey}`,
-                        {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                systemInstruction: { parts: [{ text: sysPrompt }] },
-                                contents: [{ role: "user", parts: [{ text: userPrompt }] }]
-                            })
+
+                try {
+                    response = await Promise.any(models.map(async (model) => {
+                        const res = await fetch(
+                            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${AIEngine.apiKey}`,
+                            {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                    systemInstruction: { parts: [{ text: sysPrompt }] },
+                                    contents: [{ role: "user", parts: [{ text: userPrompt }] }]
+                                })
+                            }
+                        );
+                        if (res.ok) return res;
+                        const err = new Error('Model failed');
+                        err.res = res;
+                        throw err;
+                    }));
+                } catch (e) {
+                    if (e instanceof AggregateError) {
+                        response = e.errors[e.errors.length - 1].res;
+                        for (let i = 0; i < e.errors.length; i++) {
+                            if (e.errors[i].res && e.errors[i].res.status !== 429) {
+                                response = e.errors[i].res;
+                                break;
+                            }
                         }
-                    );
-                    if (response.ok) break;
-                    if (response.status !== 429 || i === models.length - 1) break;
+                    } else {
+                        throw e;
+                    }
                 }
 
-                if (!response.ok) throw new Error("API call failed");
+                if (!response || !response.ok) throw new Error("API call failed");
 
                 const data = await response.json();
                 const script = data.candidates?.[0]?.content?.parts?.[0]?.text || "No error, but no script received.";
