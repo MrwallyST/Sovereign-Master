@@ -2504,7 +2504,7 @@
                     list.innerHTML = '<p class="text-[9px] text-gray-600 font-bold uppercase w-full text-center py-4">No custom playbooks added yet.</p>';
                     return;
                 }
-                list.innerHTML = DataStore.playbooks.map(p => `
+                list.innerHTML = DataStore.playbooks.reduce((acc, p) => acc + `
                     <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl flex-grow min-w-[200px] flex justify-between items-start gap-3">
                         <div>
                             <p class="text-[10px] font-black text-amber-400 uppercase">${UI.escapeHTML(p.name)}</p>
@@ -2512,7 +2512,7 @@
                         </div>
                         <button onclick="UI.deleteCustomPlaybook('${p.id}')" class="text-rose-500 hover:text-white pb-1 px-1 transition" title="Delete Strategy">✕</button>
                     </div>
-                `).join('');
+                `, '');
             },
             syncPlaybookDropdown() {
                 const sel = document.getElementById('j-temp');
@@ -2522,7 +2522,7 @@
                     <option value="icc">ICC Standard</option>
                     <option value="sweep">Liquidity Sweep</option>
                 `;
-                const customOpts = DataStore.playbooks.map(p => `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`).join('');
+                const customOpts = DataStore.playbooks.reduce((acc, p) => acc + `<option value="${p.id}">${UI.escapeHTML(p.name)}</option>`, '');
                 sel.innerHTML = staticOpts + customOpts;
             },
 
@@ -2816,7 +2816,7 @@
 
                 // v116/v117: Dynamic Memory Injection + AI Interrogation Protocol
                 if (DataStore.aiMemory && DataStore.aiMemory.length > 0) {
-                    const recentMems = DataStore.aiMemory.slice(-3).map(m => `(${m.date}) ${m.summary}`).join(' | ');
+                    const recentMems = DataStore.aiMemory.slice(-3).reduce((acc, m, i) => acc + (i > 0 ? ' | ' : '') + `(${m.date}) ${m.summary}`, '');
                     systemText += ` WARNING: This user has a history of these specific mistakes: [${recentMems}]. If the user's current setup resembles their past mistakes, DO NOT audit the trade yet. Instead, ask them a direct, challenging question about why they are taking this trade despite their history. End your response with [INTERROGATION].`;
                 }
 
