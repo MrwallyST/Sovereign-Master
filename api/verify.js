@@ -1,11 +1,4 @@
-let stripe;
-try {
-    stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-} catch (e) {
-    stripe = null;
-}
-const fs = require('fs');
-const path = require('path');
+
 
 module.exports = async (req, res, injectedStripe) => {
     const activeStripe = injectedStripe || stripe;
