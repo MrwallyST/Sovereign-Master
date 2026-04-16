@@ -1951,21 +1951,22 @@
                 }
 
                 // Group traded P&L by hour bucket (0-23) (Live trades only)
-                const hourMap = {};
+                const hourMap = new Map();
                 trades.forEach(t => {
                     const h = parseInt(t.timeOfDay);
                     if (isNaN(h)) return;
-                    hourMap[h] = (hourMap[h] || 0) + (parseFloat(t.pnl) || 0);
+                    const current = hourMap.get(h) || 0;
+                    hourMap.set(h, current + (parseFloat(t.pnl) || 0));
                 });
 
                 // Build sorted hour labels covering all traded hours
-                const hours = Object.keys(hourMap).map(Number).sort((a, b) => a - b);
+                const hours = Array.from(hourMap.keys()).sort((a, b) => a - b);
                 const labels = hours.map(h => {
                     const period = h < 12 ? 'AM' : 'PM';
                     const display = h === 0 ? 12 : h > 12 ? h - 12 : h;
                     return `${display}${period}`;
                 });
-                const data = hours.map(h => parseFloat(hourMap[h].toFixed(2)));
+                const data = hours.map(h => parseFloat(hourMap.get(h).toFixed(2)));
                 
                 // v120: Institutional Heatmap Logic
                 const maxVal = Math.max(...data.map(Math.abs));
